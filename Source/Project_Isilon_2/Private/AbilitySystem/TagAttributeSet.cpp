@@ -58,7 +58,9 @@ void UTagAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, f
 	else if(Attribute == GetCritChanceAttribute()
 		|| Attribute == GetFireResistanceAttribute()
 		|| Attribute == GetFrostResistanceAttribute()
-		|| Attribute == GetPoisonResistanceAttribute())
+		|| Attribute == GetPoisonResistanceAttribute()
+		|| Attribute == GetLightningResistanceAttribute()
+		|| Attribute == GetCelestialResistanceAttribute())
 	{
 		NewValue = FMath::Clamp(NewValue, 0.0f, 1.0f);
 	}

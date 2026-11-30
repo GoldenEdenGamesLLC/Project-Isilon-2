@@ -501,6 +501,7 @@ void AWizardCharacter::PerformBasicAttack(FRotator AimRotation)
 				bool bAlreadyHit = false;
 				damagedActors.Add(HitActor, &bAlreadyHit);
 
+				//do this in base wizard
 				if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
 				{
 					DealDamage(HitActor, BasicAttackDamage * CelestialDamageMultiplicationStrength, DamageType);

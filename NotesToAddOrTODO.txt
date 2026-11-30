@@ -7,6 +7,9 @@ Niceties
 4. Good other rewards from monster drops - Double points, insta kill, other boosts... 
 4a. Have an owl or something drop and scan the area for chests/item drops.
 
+Heroes
+1. Find out why Attack Power and Spell Power arent being received in DealDamage function.
+
 Barbarian
 1. Have Player Take Damage
 2. Continue making stats - Add in leveling system for character to increase stats passively.
@@ -15,9 +18,6 @@ Barbarian
 5. Health Bar
 6. Show Cooldowns
 7. Implement fall damage
-8. DONE Implement Massacre
-9. DONE Implement Spear (Axe)
-	9a. When going into the world, drags the head and lags the character.
 	
 Wizard
 1. DONE Change interaction to be plugged into each character.
@@ -49,11 +49,9 @@ Enemies
 1. Death Animations
 2. Stat increases
 3. Health Bars
-DONE 4. Make enemies jump (Changed to jump up and down large areas)
-DONE 5. Ranged doesn't face when attacking and ranged not all attacking
-6. Pathing makes them chase you and stare at a wall
-DONE? 7. Melee can't jump, stop pathing when there is no object in front of them
-8. Ranged Enemies need to continue pathing to current position but only check position every second or so
+4. Pathing makes them chase you and stare at a wall
+5. Ranged Enemies need to continue pathing to current position but only check position every second or so
+6. Status Effects Shown
 
 World
 1. Interaction for chests/item
@@ -73,4 +71,3 @@ Business
 3. Possibly give percentage of game profits and the $42k
 4. Add Nick to the Business and file now as a multi member LLC
 5. Get Gusto or some payment service
-6. 

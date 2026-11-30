@@ -12,8 +12,7 @@ namespace
 	struct FDamageStatics
 	{
 		// Source (snapshot = false, read at the moment the hit lands)
-		FGameplayEffectAttributeCaptureDefinition AttackPowerDef;
-		FGameplayEffectAttributeCaptureDefinition SpellPowerDef;
+		// AttackPower / SpellPower are added to the base amount in AHeroCharacterBase::DealDamage
 		FGameplayEffectAttributeCaptureDefinition CritChanceDef;
 		FGameplayEffectAttributeCaptureDefinition CritMultiplierDef;
 
@@ -22,6 +21,7 @@ namespace
 		FGameplayEffectAttributeCaptureDefinition LightningResistanceDef;
 		FGameplayEffectAttributeCaptureDefinition FireResistanceDef;
 		FGameplayEffectAttributeCaptureDefinition FrostResistanceDef;
+		FGameplayEffectAttributeCaptureDefinition CelestialResistanceDef;
 		FGameplayEffectAttributeCaptureDefinition PoisonResistanceDef;
 
 		// Elemental damage type tag -> target resistance it is reduced by
@@ -29,8 +29,6 @@ namespace
 
 		FDamageStatics()
 		{
-			AttackPowerDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetAttackPowerAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
-			SpellPowerDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetSpellPowerAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
 			CritChanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetCritChanceAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
 			CritMultiplierDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetCritMultiplierAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
 
@@ -38,12 +36,14 @@ namespace
 			LightningResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetLightningResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
 			FireResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetFireResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
 			FrostResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetFrostResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
+			CelestialResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetCelestialResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
 			PoisonResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetPoisonResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
 
 			using namespace GameplayTags::Combat::DamageTypes;
 			ElementalResistances.Add(Lightning, LightningResistanceDef);
 			ElementalResistances.Add(Fire, FireResistanceDef);
 			ElementalResistances.Add(Frost, FrostResistanceDef);
+			ElementalResistances.Add(Celestial, CelestialResistanceDef);
 			ElementalResistances.Add(Poison, PoisonResistanceDef);
 		}
 	};
@@ -66,14 +66,13 @@ UDamageExecCalc::UDamageExecCalc()
 {
 	const FDamageStatics& Statics = DamageStatics();
 
-	RelevantAttributesToCapture.Add(Statics.AttackPowerDef);
-	RelevantAttributesToCapture.Add(Statics.SpellPowerDef);
 	RelevantAttributesToCapture.Add(Statics.CritChanceDef);
 	RelevantAttributesToCapture.Add(Statics.CritMultiplierDef);
 	RelevantAttributesToCapture.Add(Statics.ArmorDef);
 	RelevantAttributesToCapture.Add(Statics.LightningResistanceDef);
 	RelevantAttributesToCapture.Add(Statics.FireResistanceDef);
 	RelevantAttributesToCapture.Add(Statics.FrostResistanceDef);
+	RelevantAttributesToCapture.Add(Statics.CelestialResistanceDef);
 	RelevantAttributesToCapture.Add(Statics.PoisonResistanceDef);
 }
 
@@ -86,9 +85,6 @@ void UDamageExecCalc::Execute_Implementation(const FGameplayEffectCustomExecutio
 	EvalParams.SourceTags = Spec.CapturedSourceTags.GetAggregatedTags();
 	EvalParams.TargetTags = Spec.CapturedTargetTags.GetAggregatedTags();
 
-	const float AttackPower = FMath::Max(GetCapturedValue(ExecutionParams, Statics.AttackPowerDef, EvalParams), 0.0f);
-	const float SpellPower = FMath::Max(GetCapturedValue(ExecutionParams, Statics.SpellPowerDef, EvalParams), 0.0f);
-
 	float TotalDamage = 0.0f;
 
 	// Physical
@@ -98,7 +94,7 @@ void UDamageExecCalc::Execute_Implementation(const FGameplayEffectCustomExecutio
 		const float Armor = FMath::Max(GetCapturedValue(ExecutionParams, Statics.ArmorDef, EvalParams), 0.0f);
 		const float ArmorReduction = Armor / (Armor + FMath::Max(ArmorConstant, 1.0f));
 
-		TotalDamage += PhysicalBase * (1.0f + AttackPower / 100.0f) * (1.0f - ArmorReduction);
+		TotalDamage += PhysicalBase * (1.0f - ArmorReduction);
 	}
 
 	// Elemental
@@ -112,7 +108,7 @@ void UDamageExecCalc::Execute_Implementation(const FGameplayEffectCustomExecutio
 
 		const float Resistance = FMath::Clamp(GetCapturedValue(ExecutionParams, Pair.Value, EvalParams), 0.0f, 1.0f);
 
-		TotalDamage += ElementalBase * (1.0f + SpellPower / 100.0f) * (1.0f - Resistance);
+		TotalDamage += ElementalBase * (1.0f - Resistance);
 	}
 
 	if(TotalDamage <= 0.0f)

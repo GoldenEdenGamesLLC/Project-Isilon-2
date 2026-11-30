@@ -138,10 +138,40 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 
 	UE_LOG(LogTemp, Error, TEXT("DAMAGE DONE = %f"), Amount);
 
+	//this hero's stats, added flat on top of the base amount
+	float SpellPower = 0.0f;
+	float AttackPower = 0.0f;
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+	
+		UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Spell Power = %f"), SpellPower);
+		UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Attack Power = %f"), AttackPower);
+	}
+
 	TMap<FGameplayTag, float> DamageByType;
-	//TODO
-	//make damage types be affected by spell power if it uses spell power and attack power if not.
-	DamageByType.Add(DamageType, Amount);
+	if(DamageType == GameplayTags::Combat::DamageTypes::Physical)
+	{
+		DamageByType.Add(DamageType, Amount + AttackPower);
+	}
+	else if(DamageType == GameplayTags::Combat::DamageTypes::Lightning ||
+			DamageType == GameplayTags::Combat::DamageTypes::Fire 	   ||
+			DamageType == GameplayTags::Combat::DamageTypes::Frost 	   ||
+			DamageType == GameplayTags::Combat::DamageTypes::Celestial ||
+			DamageType == GameplayTags::Combat::DamageTypes::Poison)
+	{
+		DamageByType.Add(DamageType, Amount + SpellPower);
+	}
+	else
+	{
+		DamageByType.Add(DamageType, Amount);
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] %s: base %.1f + power = %.1f"), *DamageType.ToString(), Amount, DamageByType[DamageType]);
+	UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Attack Power = %f"), Amount + AttackPower);
+	UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Spell Power = %f"), Amount + AttackPower);
+
 
 	return UGameplayAbilitySystemLibrary::ApplyGASDamage(Target, this, GetController(), DamageByType);
 }
