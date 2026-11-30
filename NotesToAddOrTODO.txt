@@ -31,6 +31,7 @@ Wizard
 9. Implement Chaos Bolt
 10. Implement Blink
 11. Implement Meteor Smash
+12. When teleporting, make character go invisible.
 
 Ranger
 1. DONE Implement basics - Move, Look, Jump, Interact
@@ -71,3 +72,9 @@ Business
 3. Possibly give percentage of game profits and the $42k
 4. Add Nick to the Business and file now as a multi member LLC
 5. Get Gusto or some payment service
+
+TODO:
+Already set up this way to have this scaling, just call per ability and say the type of damage using the DealDamage function.
+1. Wizard no physical scaling - All Abilities scale with ability power.
+2. Barbarian all physical scaling.
+3. Ranger will have both per ability.

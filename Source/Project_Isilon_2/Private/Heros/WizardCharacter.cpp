@@ -32,6 +32,9 @@
 #include "TimerManager.h"
 
 #include "Blueprint/UserWidget.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "Sound/SoundBase.h"
 #include "DrawDebugHelpers.h"
 #include "Math/ColorList.h"
 
@@ -141,6 +144,9 @@ void AWizardCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Started, this, &AWizardCharacter::JumpPressed);
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Completed, this, &AWizardCharacter::StopJumping);
 		EnhancedInputComponent->BindAction(IA_Interact, ETriggerEvent::Started, this, &AWizardCharacter::InteractWithObject);
+		
+		//Ability Implementation
+		EnhancedInputComponent->BindAction(IA_Teleport, ETriggerEvent::Started, this, &AWizardCharacter::TeleportPressed);
 		EnhancedInputComponent->BindAction(IA_BasicAttack, ETriggerEvent::Started, this, &AWizardCharacter::BasicAttackPressed);
 		EnhancedInputComponent->BindAction(IA_ControlledChaos, ETriggerEvent::Started, this, &AWizardCharacter::ControlledChaosBlastPressed);
 	}
@@ -195,6 +201,7 @@ void AWizardCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AWizardCharacter, CurrentHealth);
+	DOREPLIFETIME_CONDITION(AWizardCharacter, bTeleportHidden, COND_SkipOwner);
 }
 
 void AWizardCharacter::Move(const FInputActionValue& val)
@@ -293,6 +300,257 @@ void AWizardCharacter::ResetJumpCooldown()
 
 //END JUMP
 
+//START Teleport
+void AWizardCharacter::TeleportPressed()
+{
+	if(!bCanTeleport || bIsTeleporting || !followCamera)
+	{
+		return;
+	}
+
+	const FVector AimTarget = GetTeleportAimTarget();
+
+	bCanTeleport = false;
+	bIsTeleporting = true;
+	GetWorldTimerManager().SetTimer(TeleportCooldownTimerHandle, this, &AWizardCharacter::ResetTeleportCooldown, TeleportCooldownTime, false);
+
+	//vanish right away on our own screen, the server handles everyone else
+	if(!HasAuthority())
+	{
+		SetTeleportHidden(true);
+		PlayTeleportFX(GetActorLocation(), true);
+	}
+
+	ServerTeleport(AimTarget);
+}
+
+void AWizardCharacter::ResetTeleportCooldown()
+{
+	bCanTeleport = true;
+}
+
+//where the crosshair (screen center) is pointing, within teleport range
+FVector AWizardCharacter::GetTeleportAimTarget() const
+{
+	const FVector CameraLocation = followCamera->GetComponentLocation();
+	const FVector AimDirection = followCamera->GetForwardVector();
+
+	//start level with the wizard so nothing between the camera and us gets picked
+	const float DistanceToWizard = FVector::DotProduct(GetActorLocation() - CameraLocation, AimDirection);
+	const FVector TraceStart = CameraLocation + AimDirection * FMath::Max(DistanceToWizard, 0.0f);
+	const FVector TraceEnd = TraceStart + AimDirection * TeleportDistance;
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WizardTeleportAim), false, this);
+	FHitResult Hit;
+	if(!GetWorld()->LineTraceSingleByChannel(Hit, TraceStart, TraceEnd, ECC_Visibility, Params))
+	{
+		return TraceEnd;
+	}
+
+	//stand on floors, step back off walls
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const bool bHitFloor = Hit.ImpactNormal.Z >= GetCharacterMovement()->GetWalkableFloorZ();
+	const float Offset = bHitFloor ? Capsule->GetScaledCapsuleHalfHeight() : Capsule->GetScaledCapsuleRadius();
+
+	return Hit.ImpactPoint + Hit.ImpactNormal * Offset;
+}
+
+void AWizardCharacter::ServerTeleport_Implementation(FVector_NetQuantize TargetLocation)
+{
+	//small grace so client/server timer drift doesn't eat a teleport
+	const float Now = GetWorld()->GetTimeSeconds();
+	if(bTeleportHidden || Now - LastServerTeleportTime < TeleportCooldownTime - 0.25f)
+	{
+		if(!bTeleportHidden)
+		{
+			ClientTeleportReappear(GetActorLocation());
+		}
+		return;
+	}
+
+	LastServerTeleportTime = Now;
+	//client picks the spot, server keeps it in range
+	const FVector ToTarget = FVector(TargetLocation) - GetActorLocation();
+	TeleportTargetLocation = GetActorLocation() + ToTarget.GetClampedToMaxSize(TeleportDistance);
+	bTeleportStartedOnGround = GetCharacterMovement()->IsMovingOnGround();
+
+	bTeleportHidden = true;
+	SetTeleportHidden(true);
+	MulticastTeleportFX(GetActorLocation(), true);
+
+	GetWorldTimerManager().SetTimer(TeleportHiddenTimerHandle, this, &AWizardCharacter::FinishTeleport, FMath::Max(TeleportHiddenDuration, 0.01f), false);
+}
+
+void AWizardCharacter::FinishTeleport()
+{
+	const FVector Destination = FindTeleportDestination(GetActorLocation(), TeleportTargetLocation);
+
+	bTeleportHidden = false;
+	SetTeleportHidden(false);
+
+	//TeleportTo nudges us out of anything we'd overlap, and stays put if there's no room
+	TeleportTo(Destination, GetActorRotation());
+
+	const FVector ReappearLocation = GetActorLocation();
+	ClientTeleportReappear(ReappearLocation);
+	MulticastTeleportFX(ReappearLocation, false);
+
+	bTeleportStartedOnGround = false;
+	bIsTeleporting = false;
+}
+
+FVector AWizardCharacter::FindTeleportDestination(const FVector& Start, const FVector& Target) const
+{
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const UCharacterMovementComponent* Movement = GetCharacterMovement();
+	const FCollisionShape CapsuleShape = FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
+
+	//walls and props stop us, enemies and players don't
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WizardTeleport), false, this);
+
+	//lift by step height on the ground so small bumps and slopes don't stop us
+	const FVector Lift = FVector::UpVector * (bTeleportStartedOnGround ? Movement->MaxStepHeight : 0.0f);
+	const FVector SweepStart = Start + Lift;
+	const FVector SweepEnd = Target + Lift;
+	const FVector Direction = (SweepEnd - SweepStart).GetSafeNormal();
+
+	FVector Destination = SweepEnd;
+	FHitResult Hit;
+	if(GetWorld()->SweepSingleByObjectType(Hit, SweepStart, SweepEnd, FQuat::Identity, ObjectParams, CapsuleShape, Params))
+	{
+		if(Hit.bStartPenetrating)
+		{
+			return Start;
+		}
+		Destination = SweepStart + Direction * FMath::Max(Hit.Distance - 5.0f, 0.0f);
+	}
+
+	//put us on the floor if it's just below, otherwise we fall from where we reappear
+	FHitResult FloorHit;
+	const FVector FloorEnd = Destination - FVector::UpVector * (Movement->MaxStepHeight * 2.0f);
+	if(GetWorld()->SweepSingleByObjectType(FloorHit, Destination, FloorEnd, FQuat::Identity, ObjectParams, CapsuleShape, Params)
+		&& !FloorHit.bStartPenetrating && Movement->IsWalkable(FloorHit))
+	{
+		Destination = FloorHit.Location + FVector::UpVector * 2.0f;
+	}
+
+	return Destination;
+}
+
+void AWizardCharacter::ClientTeleportReappear_Implementation(FVector_NetQuantize Location)
+{
+	//listen server host already did all of this in FinishTeleport
+	if(HasAuthority())
+	{
+		return;
+	}
+
+	SetTeleportHidden(false);
+	TeleportTo(Location, GetActorRotation(), false, true);
+	PlayTeleportFX(Location, false);
+	bIsTeleporting = false;
+}
+
+void AWizardCharacter::OnRep_TeleportHidden()
+{
+	SetTeleportHidden(bTeleportHidden);
+}
+
+void AWizardCharacter::SetTeleportHidden(bool bShouldHide)
+{
+	if(bShouldHide)
+	{
+		//hide the mesh, attached effects and anything attached to us
+		TArray<AActor*> ActorsToHide;
+		GetAttachedActors(ActorsToHide, true, true);
+		ActorsToHide.Add(this);
+
+		TeleportHiddenComponents.Reset();
+		for(AActor* Actor : ActorsToHide)
+		{
+			TInlineComponentArray<UPrimitiveComponent*> Primitives(Actor);
+			for(UPrimitiveComponent* Primitive : Primitives)
+			{
+				if(Primitive && Primitive->GetVisibleFlag())
+				{
+					Primitive->SetVisibility(false);
+					TeleportHiddenComponents.Add(Primitive);
+				}
+			}
+		}
+	}
+	else
+	{
+		for(const TWeakObjectPtr<USceneComponent>& Component : TeleportHiddenComponents)
+		{
+			if(Component.IsValid())
+			{
+				Component->SetVisibility(true);
+			}
+		}
+		TeleportHiddenComponents.Reset();
+	}
+
+	//can't be hit or bumped while gone
+	SetActorEnableCollision(!bShouldHide);
+
+	if(HasAuthority() || IsLocallyControlled())
+	{
+		UCharacterMovementComponent* Movement = GetCharacterMovement();
+		if(bShouldHide)
+		{
+			Movement->StopMovementImmediately();
+			Movement->DisableMovement();
+		}
+		else
+		{
+			Movement->SetMovementMode(MOVE_Falling);
+		}
+	}
+}
+
+void AWizardCharacter::MulticastTeleportFX_Implementation(FVector_NetQuantize Location, bool bVanish)
+{
+	//owning client already played its own
+	if(IsLocallyControlled() && !HasAuthority())
+	{
+		return;
+	}
+
+	PlayTeleportFX(Location, bVanish);
+}
+
+void AWizardCharacter::PlayTeleportFX(const FVector& Location, bool bVanish)
+{
+	if(GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	if(UNiagaraSystem* VFX = bVanish ? TeleportVanishVFX : TeleportReappearVFX)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, VFX, Location, GetActorRotation());
+	}
+
+	if(USoundBase* Sound = bVanish ? TeleportVanishSound : TeleportReappearSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
+	}
+
+	if(bVanish)
+	{
+		OnTeleportVanish(Location);
+	}
+	else
+	{
+		OnTeleportReappear(Location);
+	}
+}
+//END Teleport
+
 // START INTERACTION
 void AWizardCharacter::InteractWithObject(const FInputActionValue& val)
 {
@@ -378,7 +636,7 @@ void AWizardCharacter::ServerInteract_Implementation(AInteractableActor* Interac
 // START DEFENSE
 void AWizardCharacter::OnRep_CurrentHealth()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CLIENT] Player Character Current Health - Barbarian = %s health Updated: %.1f"), *GetName(), CurrentHealth);	
+	UE_LOG(LogTemp, Warning, TEXT("[CLIENT] Player Character Current Health - Wizard = %s health Updated: %.1f"), *GetName(), CurrentHealth);	
 }
 
 float AWizardCharacter::TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)

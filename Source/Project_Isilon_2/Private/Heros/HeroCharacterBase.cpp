@@ -136,8 +136,6 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 		return false;
 	}
 
-	UE_LOG(LogTemp, Error, TEXT("DAMAGE DONE = %f"), Amount);
-
 	//this hero's stats, added flat on top of the base amount
 	float SpellPower = 0.0f;
 	float AttackPower = 0.0f;
@@ -145,15 +143,16 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 	{
 		SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
 		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
-	
-		UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Spell Power = %f"), SpellPower);
-		UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Attack Power = %f"), AttackPower);
-	}
 
+		// UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Spell Power = %f"), SpellPower);
+		// UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Attack Power = %f"), AttackPower);
+	}
+	
 	TMap<FGameplayTag, float> DamageByType;
 	if(DamageType == GameplayTags::Combat::DamageTypes::Physical)
 	{
 		DamageByType.Add(DamageType, Amount + AttackPower);
+		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Attack Power = %f"), Amount + AttackPower);
 	}
 	else if(DamageType == GameplayTags::Combat::DamageTypes::Lightning ||
 			DamageType == GameplayTags::Combat::DamageTypes::Fire 	   ||
@@ -162,6 +161,7 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 			DamageType == GameplayTags::Combat::DamageTypes::Poison)
 	{
 		DamageByType.Add(DamageType, Amount + SpellPower);
+		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Spell Power = %f"), Amount + SpellPower);
 	}
 	else
 	{
@@ -169,9 +169,6 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 	}
 
 	UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] %s: base %.1f + power = %.1f"), *DamageType.ToString(), Amount, DamageByType[DamageType]);
-	UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Attack Power = %f"), Amount + AttackPower);
-	UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Spell Power = %f"), Amount + AttackPower);
-
 
 	return UGameplayAbilitySystemLibrary::ApplyGASDamage(Target, this, GetController(), DamageByType);
 }

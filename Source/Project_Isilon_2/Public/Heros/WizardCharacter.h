@@ -14,6 +14,8 @@ class USphereComponent;
 class UInputAction;
 class UUserWidget;
 class ACharacter;
+class UNiagaraSystem;
+class USoundBase;
 
 struct FInputActionInstance;
 struct FInputActionValue;
@@ -74,6 +76,13 @@ protected:
 	//replicated overrides
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
+	//Teleport FX hooks for the Blueprint, called on every machine
+	UFUNCTION(BlueprintImplementableEvent, Category = "Teleporting")
+	void OnTeleportVanish(FVector Location);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Teleporting")
+	void OnTeleportReappear(FVector Location);
+
 private:
 	// ===========================================
 	// Jump
@@ -88,6 +97,67 @@ private:
 	
 	void JumpPressed();
 	void ResetJumpCooldown();
+
+	// ===========================================
+	// Teleport
+	// ===========================================
+
+	bool bCanTeleport = true;
+	bool bIsTeleporting = false;
+	bool bTeleportStartedOnGround = false;
+	float LastServerTeleportTime = -1000.0f;
+	FVector TeleportTargetLocation = FVector::ZeroVector;
+
+	FTimerHandle TeleportCooldownTimerHandle;
+	FTimerHandle TeleportHiddenTimerHandle;
+
+	//components we hid on vanish, so only those get shown again
+	TArray<TWeakObjectPtr<USceneComponent>> TeleportHiddenComponents;
+
+	//owner hides itself locally, everyone else follows this
+	UPROPERTY(ReplicatedUsing = OnRep_TeleportHidden)
+	bool bTeleportHidden = false;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Teleporting")
+	float TeleportDistance = 900.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Teleporting")
+	float TeleportHiddenDuration = 0.15f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Teleporting")
+	float TeleportCooldownTime = 4.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
+	TObjectPtr<UNiagaraSystem> TeleportVanishVFX;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
+	TObjectPtr<UNiagaraSystem> TeleportReappearVFX;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
+	TObjectPtr<USoundBase> TeleportVanishSound;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
+	TObjectPtr<USoundBase> TeleportReappearSound;
+
+	void TeleportPressed();
+	void ResetTeleportCooldown();
+	void FinishTeleport();
+	FVector GetTeleportAimTarget() const;
+	FVector FindTeleportDestination(const FVector& Start, const FVector& Target) const;
+	void SetTeleportHidden(bool bShouldHide);
+	void PlayTeleportFX(const FVector& Location, bool bVanish);
+
+	UFUNCTION()
+	void OnRep_TeleportHidden();
+
+	UFUNCTION(Server, Reliable)
+	void ServerTeleport(FVector_NetQuantize TargetLocation);
+
+	UFUNCTION(Client, Reliable)
+	void ClientTeleportReappear(FVector_NetQuantize Location);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastTeleportFX(FVector_NetQuantize Location, bool bVanish);
 
 	// ===========================================
 	// Wizard Chaos Bolt
@@ -299,7 +369,7 @@ private:
 	TObjectPtr<UInputAction> IA_Look;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
-	TObjectPtr<UInputAction> IA_Dash;
+	TObjectPtr<UInputAction> IA_Teleport;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> IA_BasicAttack;
