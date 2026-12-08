@@ -34,7 +34,7 @@ AWizardChaosBolt::AWizardChaosBolt()
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileMovement"));
 	ProjectileMovement->InitialSpeed = 3000.0f;
 	ProjectileMovement->MaxSpeed = 3000.0f;
-	ProjectileMovement->ProjectileGravityScale = 0.5f;
+	// ProjectileMovement->ProjectileGravityScale = 0.5f;
 	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->bAutoActivate = false;
 
