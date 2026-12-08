@@ -246,6 +246,9 @@ void AEnemyCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats, floa
 	Damage = BaseDamage * currentDamageCoefficient;
 	InitHealthAttributes(MaxHealth);
 
+	UE_LOG(LogTemp, Warning, TEXT("[MELEE ENEMY] Spawning new enemy from pool = %s."), *GetNameSafe(this));
+	UE_LOG(LogTemp, Warning, TEXT("[MELEE ENEMY] Spawning Enemy health set to = %f."), MaxHealth);
+
 	// UE_LOG(LogTemp, Warning, TEXT("[DIFFICULTY] %s | RuntimeCoefficient: %.3f | HealthScale: %.3f | DamageScale: %.3f"),*GetName(), RuntimeCoefficient, HealthScaling, DamageScaling);
 	// UE_LOG(LogTemp, Warning, TEXT("[MELEE RANGED SCALING] CurrentHealthCoefficient = %f, CurrentDamageCoefficient = %f."), currentHealthCoefficient, currentDamageCoefficient);
 	// UE_LOG(LogTemp, Warning, TEXT("[MELEE RANGED SCALING] CurrentHealth = %f, CurrentDamage = %f."), MeleeEnemyCurrentHealth, Damage);

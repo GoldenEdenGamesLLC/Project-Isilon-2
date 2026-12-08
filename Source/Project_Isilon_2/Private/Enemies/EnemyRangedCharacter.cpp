@@ -115,7 +115,7 @@ float AEnemyRangedCharacter::TakeDamage(float DamageAmount, struct FDamageEvent 
 void AEnemyRangedCharacter::HandleHealthChanged(float OldHealth, float NewHealth)
 {
 	RangedEnemyCurrentHealth = NewHealth;
-	UE_LOG(LogTemp, Warning, TEXT("[SERVER] %s took %.1f damage. Health: %.1f"), *GetName(), OldHealth - NewHealth, RangedEnemyCurrentHealth);
+	// UE_LOG(LogTemp, Warning, TEXT("[SERVER] %s took %.1f damage. Health: %.1f"), *GetName(), OldHealth - NewHealth, RangedEnemyCurrentHealth);
 
 	if(bPoolActive && OldHealth > 0.0f && NewHealth <= 0.0f)
 	{
@@ -132,7 +132,7 @@ void AEnemyRangedCharacter::HandleHealthChanged(float OldHealth, float NewHealth
 
 void AEnemyRangedCharacter::OnRep_RangedEnemyCurrentHealth()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CLIENT] RangedEnemyCurrentHealth =  %s health Updated: %.1f"), *GetName(), RangedEnemyCurrentHealth);
+	// UE_LOG(LogTemp, Warning, TEXT("[CLIENT] RangedEnemyCurrentHealth =  %s health Updated: %.1f"), *GetName(), RangedEnemyCurrentHealth);
 
 	//TODO:
 	//1. Hit Reaction (Knockback, hit reaction)
@@ -140,7 +140,7 @@ void AEnemyRangedCharacter::OnRep_RangedEnemyCurrentHealth()
 
 void AEnemyRangedCharacter::OnRep_MaxHealth()
 {
-	UE_LOG(LogTemp, Warning, TEXT("[CLIENT] MaxHealth = %s health Updated: %.1f"), *GetName(), MaxHealth);
+	// UE_LOG(LogTemp, Warning, TEXT("[CLIENT] MaxHealth = %s health Updated: %.1f"), *GetName(), MaxHealth);
 }
 
 void AEnemyRangedCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -263,6 +263,9 @@ void AEnemyRangedCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats
 	InitHealthAttributes(MaxHealth);
 	Damage = BaseDamage * currentDamageCoefficient;
 	
+	UE_LOG(LogTemp, Warning, TEXT("[RANGED ENEMY] Spawning new enemy from pool = %s."), *GetNameSafe(this));
+	UE_LOG(LogTemp, Warning, TEXT("[RANGED ENEMY] Spawning Enemy health set to = %f."), MaxHealth);
+
 	// UE_LOG(LogTemp, Warning, TEXT("[DIFFICULTY] %s | RuntimeCoefficient: %.3f | HealthScale: %.3f | DamageScale: %.3f"),*GetName(), RuntimeCoefficient, HealthScaling, DamageScaling);
 	// UE_LOG(LogTemp, Warning, TEXT("[ENEMY RANGED SCALING] CurrentHealthCoefficient = %f, CurrentDamageCoefficient = %f."), currentHealthCoefficient, currentDamageCoefficient);
 	// UE_LOG(LogTemp, Warning, TEXT("[ENEMY RANGED SCALING] CurrentHealth = %f, CurrentDamage = %f."), RangedEnemyCurrentHealth, Damage);
