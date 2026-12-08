@@ -29,13 +29,13 @@ protected:
 	// ===========================================
 
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
-	float MeleeEnemyBaseHealth = 55.0f;
+	float MeleeEnemyBaseHealth = 125.0f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_MeleeEnemyCurrentHealth, VisibleAnywhere, BlueprintReadOnly, Category="Stats")
-	float MeleeEnemyCurrentHealth = 55.0f;
+	float MeleeEnemyCurrentHealth = 125.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
-	float BaseDamage = 8.0f;
+	float BaseDamage = 6.0f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_MaxHealth, VisibleAnywhere, BlueprintReadOnly, Category="Stats")
 	float MaxHealth;
@@ -63,7 +63,7 @@ protected:
 	float AttackRange = 50.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Combat")
-	float AttackCooldown = 1.0f;
+	float AttackCooldown = 1.6f;
 
 	bool bCanAttack = true;
 
