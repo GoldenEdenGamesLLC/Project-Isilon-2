@@ -63,7 +63,7 @@ protected:
 	float AttackRange = 50.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Combat")
-	float AttackCooldown = 1.6f;
+	float AttackCooldown = 2.5f;
 
 	bool bCanAttack = true;
 

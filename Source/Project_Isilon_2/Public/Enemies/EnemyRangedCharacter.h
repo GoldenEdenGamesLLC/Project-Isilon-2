@@ -91,10 +91,10 @@ protected:
 	float CastExitDistance = 650.0f;
 	
 	UPROPERTY(EditDefaultsOnly, Category="Combat")
-	float CastingCooldown = 1.25f;
+	float CastingCooldown = 1.5f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Combat")
-	float CastingTime = 1.5f;
+	float CastingTime = 2.0f;
 
 	float CastStartTime = 0.0f;
 
