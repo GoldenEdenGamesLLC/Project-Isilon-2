@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
 #include "Heros/HeroCharacterBase.h"
 #include "Logging/LogMacros.h"
 #include "InteractionParams.h"
@@ -102,7 +103,7 @@ private:
 	float DashDamageEndRadius = 80.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Dashing")
-	float DashDamage = 100.0f;
+	float DashDamage = 40.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Dashing")
 	float DashCooldownTime = 4.5f;
@@ -138,7 +139,7 @@ private:
 	float BasicAttackSpeed = 0.75f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackDamage = 35.0f;
+	float BasicAttackDamage = 20.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
 	float BasicAttackHalfHeight = 50.0f;
@@ -210,7 +211,7 @@ private:
 	float ChainsOfRageTetherGraceDistance = 50.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability|Launch")
-	float ChainsOfRageReactivationBaseDamage = 80.0f;
+	float ChainsOfRageReactivationBaseDamage = 55.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability|Launch")
 	float ChainsOfRageReactivationLaunchSpeed = 1800.0f;
@@ -288,7 +289,7 @@ private:
 	FTimerHandle MassacreAttackTimerHandle;
 		
 	UPROPERTY(EditDefaultsOnly, Category = "Massacre Ability")
-	float MassacreAttackDamage = 100.0f; // * 5
+	float MassacreAttackDamage = 45.0f; // * 5
 
 	UPROPERTY(EditDefaultsOnly, Category = "Massacre Ability")
 	float MassacreHalfHeight = 60.0f;
@@ -329,6 +330,8 @@ private:
 	float BaseHealth = 144.0f;
 	float MaxHealth = 144.0f;
 	
+	float DamageCoefficient = 1.5f;
+
 	float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser);
 	virtual void HandleHealthChanged(float OldHealth, float NewHealth) override;
 	virtual void GetDefaultHealth(float& OutHealth, float& OutMaxHealth) const override;

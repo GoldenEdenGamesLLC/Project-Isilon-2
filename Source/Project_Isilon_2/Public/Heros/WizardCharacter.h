@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
 #include "Heros/HeroCharacterBase.h"
 #include "Logging/LogMacros.h"
 #include "InteractionParams.h"
@@ -16,6 +17,7 @@ class UUserWidget;
 class ACharacter;
 class UNiagaraSystem;
 class USoundBase;
+class AWizardChaosBolt;
 
 struct FInputActionInstance;
 struct FInputActionValue;
@@ -60,6 +62,9 @@ public:
 	
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+	// Server only. A Chaos Bolt hit something, explode in a circle around the impact point
+	void ChaosBoltExploded(const FVector& ImpactPoint, AActor* DirectHitActor, const FGameplayTag& DamageType);
 
 protected:
 	// Called when the game starts or when spawned
@@ -162,8 +167,6 @@ private:
 	// ===========================================
 	// Wizard Chaos Bolt
 	// ===========================================
-	
-	uint8 ElementalDamageType = 0;
 
 	bool bCanBasicAttack = true;
 	FTimerHandle BasicAttackCooldownTimerHandle;
@@ -173,23 +176,33 @@ private:
 	float BasicAttackSpeed = 0.33f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackDamage = 27.5f; //base damage
+	float BasicAttackDamage = 12.5f; //base damage
 
-	// Chaos damage: each basic attack picks one of these damage types at random
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta = (Categories = "Combat.DamageType"))
 	FGameplayTagContainer ElementalBasicAttackDamageTypes;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackHalfHeight = 50.0f;
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta = (Categories = "Combat.DamageType"))
+	TMap<FGameplayTag, TSubclassOf<AWizardChaosBolt>> ChaosBoltClasses;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackRadius = 80.0f;
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta = (ClampMin = "1"))
+	int32 ChaosBoltPoolSize = 10;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
 	float BasicAttackStartDistance = 40.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackEndDistance = 2000.0f;
+	float BasicAttackEndDistance = 10000.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
+	float ChaosBoltExplosionRadius = 100.0f;
+
+	// server only
+	UPROPERTY()
+	TArray<TObjectPtr<AWizardChaosBolt>> ChaosBoltPool;
+
+	void FillChaosBoltPool();
+	AWizardChaosBolt* GetPooledChaosBolt(const FGameplayTag& DamageType);
+	AWizardChaosBolt* SpawnPooledChaosBolt(TSubclassOf<AWizardChaosBolt> BoltClass);
 
 	void BasicAttackPressed();
 	void PerformBasicAttack(FRotator AimRotation);
@@ -198,7 +211,7 @@ private:
 	void ServerBasicAttack(FRotator AimRotation);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastBasicAttackFX(FVector Start, FVector End, bool bHit);
+	void MulticastChaosBoltExplosionFX(FVector Origin, FColor ElementColor);
 
 	void BasicAttackCompleted();
 	
@@ -242,7 +255,7 @@ private:
 	// ===========================================
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion")
-	float ConeExplosionDamage = 30.0f;
+	float ConeExplosionDamage = 15.0f;
 
 	// circle around the wizard where the cone starts, hits enemies hugging you
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion")
@@ -279,7 +292,7 @@ private:
 	float LightningStackDuration = 10.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Lightning")
-	float LightningOverloadDamage = 150.0f;
+	float LightningOverloadDamage = 50.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Lightning")
 	float StunDuration = 1.5f;
@@ -296,7 +309,7 @@ private:
 
 	// reapplying refreshes the duration back to this many ticks
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Fire")
-	int32 BurnTickCount = 6;
+	int32 BurnTickCount = 4;
 
 	// Celestial
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Celestial", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -309,6 +322,8 @@ private:
 	TMap<TWeakObjectPtr<ACharacter>, FWizardRootData> RootedEnemies;
 
 	bool IsInConeExplosion(const FVector& Origin, const FVector& ConeDirection, const FVector& EnemyLocation) const;
+	void GetEnemiesInRadius(const FVector& Origin, float Radius, TSet<AActor*>& OutEnemies) const;
+	static FColor GetElementColor(const FGameplayTag& DamageType);
 	void ApplyConeExplosionEffect(AActor* EnemyActor, const FGameplayTag& DamageType);
 	void ApplyElementalStacks(AActor* EnemyActor, const FGameplayTag& DamageType);
 
@@ -345,6 +360,8 @@ private:
 	float BaseHealth = 96.0f;
 	float MaxHealth = 96.0f;
 	
+	float DamageCoefficient = 1.5f;
+
 	float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser);
 	virtual void HandleHealthChanged(float OldHealth, float NewHealth) override;
 	virtual void GetDefaultHealth(float& OutHealth, float& OutMaxHealth) const override;

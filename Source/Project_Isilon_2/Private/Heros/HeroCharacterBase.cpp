@@ -135,24 +135,12 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 	{
 		return false;
 	}
-
-	//this hero's stats, added flat on top of the base amount
-	float SpellPower = 0.0f;
-	float AttackPower = 0.0f;
-	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
-	{
-		SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
-		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
-
-		// UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Spell Power = %f"), SpellPower);
-		// UE_LOG(LogTemp, Warning, TEXT("[HERO CHARACTER BASE] Attack Power = %f"), AttackPower);
-	}
 	
 	TMap<FGameplayTag, float> DamageByType;
 	if(DamageType == GameplayTags::Combat::DamageTypes::Physical)
 	{
-		DamageByType.Add(DamageType, Amount + AttackPower);
-		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Attack Power = %f"), Amount + AttackPower);
+		DamageByType.Add(DamageType, Amount);
+		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone = %f"), Amount);
 	}
 	else if(DamageType == GameplayTags::Combat::DamageTypes::Lightning ||
 			DamageType == GameplayTags::Combat::DamageTypes::Fire 	   ||
@@ -160,15 +148,15 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 			DamageType == GameplayTags::Combat::DamageTypes::Celestial ||
 			DamageType == GameplayTags::Combat::DamageTypes::Poison)
 	{
-		DamageByType.Add(DamageType, Amount + SpellPower);
-		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone + Spell Power = %f"), Amount + SpellPower);
+		DamageByType.Add(DamageType, Amount);
+		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone = %f"), Amount);
 	}
 	else
 	{
 		DamageByType.Add(DamageType, Amount);
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] %s: base %.1f + power = %.1f"), *DamageType.ToString(), Amount, DamageByType[DamageType]);
+	// UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] %s: base %.1f + power = %.1f"), *DamageType.ToString(), Amount, DamageByType[DamageType]);
 
 	return UGameplayAbilitySystemLibrary::ApplyGASDamage(Target, this, GetController(), DamageByType);
 }

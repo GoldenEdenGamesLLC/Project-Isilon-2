@@ -9,6 +9,12 @@
 #include "Camera/CameraComponent.h"
 #include "Heros/InteractableActor.h"
 #include "Data/GameplayTags.h"
+#include "Libraries/GameplayAbilitySystemLibrary.h"
+#include "Interfaces/EnemyInterface.h"
+#include "Enemies/EnemyAIController.h"
+#include "AbilitySystem/TagAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemGlobals.h"
 
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -26,10 +32,11 @@
 #include "TimerManager.h"
 
 #include "Blueprint/UserWidget.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "Sound/SoundBase.h"
 #include "DrawDebugHelpers.h"
-
-#include "Enemies/EnemyAIController.h"
-#include "Interfaces/EnemyInterface.h"
+#include "Math/ColorList.h"
 
 //ignores players and focuses on enemies when dashing
 #define ECC_Enemy ECC_GameTraceChannel1
@@ -385,7 +392,17 @@ void ABarbarianCharacter::HandleDashDamage()
 				UE_LOG(LogTemp, Warning, TEXT("[SERVER] Dash Damage: %s"), *HitActor->GetName());
 				damagedActorsByDash.Add(HitActor);
 
-				DealDamage(HitActor, DashDamage, GameplayTags::Combat::DamageTypes::Physical);
+				float DamageAmount = 0.0f;
+				float SpellPower = 0.0f;
+				float AttackPower = 0.0f;
+				if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+				{
+					SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+					AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+				}
+
+				DamageAmount = DashDamage + (AttackPower * DamageCoefficient);
+				DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
 			}
 		}
 	}
@@ -517,7 +534,17 @@ void ABarbarianCharacter::PerformBasicAttack(FRotator AimRotation)
 				UE_LOG(LogTemp, Warning, TEXT("[SERVER] Basic Attack Hit: %s"), *HitActor->GetName());
 				damagedActors.Add(HitActor);
 				
-				DealDamage(HitActor, BasicAttackDamage, GameplayTags::Combat::DamageTypes::Physical);
+				float DamageAmount = 0.0f;
+				float SpellPower = 0.0f;
+				float AttackPower = 0.0f;
+				if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+				{
+					SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+					AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+				}
+
+				DamageAmount = BasicAttackDamage + (AttackPower * DamageCoefficient);
+				DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
 			}
 		}
 	}
@@ -729,7 +756,17 @@ void ABarbarianCharacter::PerformMassacre()
 					UE_LOG(LogTemp, Warning, TEXT("[MASSACRE SERVER] Massacre Attack Hit: %s"), *HitActor->GetName());
 					damagedActors.Add(HitActor);
 					
-					DealDamage(HitActor, MassacreAttackDamage, GameplayTags::Combat::DamageTypes::Physical);
+					float DamageAmount = 0.0f;
+					float SpellPower = 0.0f;
+					float AttackPower = 0.0f;
+					if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+					{
+						SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+						AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+					}
+
+					DamageAmount = MassacreAttackDamage + (AttackPower * DamageCoefficient);
+					DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
 				}
 			}
 		}
@@ -1118,7 +1155,17 @@ void ABarbarianCharacter::ChainsOfRageSlam()
 		}
 
 		//damage
-		DealDamage(EnemyActor, ChainsOfRageReactivationBaseDamage, GameplayTags::Combat::DamageTypes::Physical);
+		float DamageAmount = 0.0f;
+		float SpellPower = 0.0f;
+		float AttackPower = 0.0f;
+		if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+		{
+			SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+			AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+		}
+
+		DamageAmount = ChainsOfRageReactivationBaseDamage + (AttackPower * DamageCoefficient);
+		DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
 
 		//launch
 		if(ACharacter* EnemyCharacter = Cast<ACharacter>(EnemyActor))

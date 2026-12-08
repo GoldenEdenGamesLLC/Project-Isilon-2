@@ -8,6 +8,7 @@
 #include "Components/SphereComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Heros/InteractableActor.h"
+#include "Heros/WizardChaosBolt.h"
 #include "Data/GameplayTags.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
 #include "Interfaces/EnemyInterface.h"
@@ -48,6 +49,12 @@ AWizardCharacter::AWizardCharacter()
 	ElementalBasicAttackDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Fire);
 	ElementalBasicAttackDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Frost);
 	ElementalBasicAttackDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Celestial);
+
+	//plain bolt for every element until Blueprint children are plugged in
+	for(const FGameplayTag& DamageType : ElementalBasicAttackDamageTypes)
+	{
+		ChaosBoltClasses.Add(DamageType, AWizardChaosBolt::StaticClass());
+	}
 
 	//spring arm
 	cameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -101,6 +108,11 @@ void AWizardCharacter::BeginPlay()
 	
 	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &AWizardCharacter::OnInteractionSphereBeginOverlap);
 	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &AWizardCharacter::OnInteractionSphereEndOverlap);
+
+	if(HasAuthority())
+	{
+		FillChaosBoltPool();
+	}
 }
 
 void AWizardCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -109,6 +121,15 @@ void AWizardCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if(HasAuthority())
 	{
 		ClearConeExplosionEffects();
+
+		for(AWizardChaosBolt* ChaosBolt : ChaosBoltPool)
+		{
+			if(IsValid(ChaosBolt))
+			{
+				ChaosBolt->Destroy();
+			}
+		}
+		ChaosBoltPool.Empty();
 	}
 
 	Super::EndPlay(EndPlayReason);
@@ -721,129 +742,150 @@ void AWizardCharacter::PerformBasicAttack(FRotator AimRotation)
 
 	bCanBasicAttack = false;
 
+	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &AWizardCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
+
 	const FVector AttackDirection = AimRotation.Vector().GetSafeNormal();
 	const FRotator CharacterRotation(0.0f, AimRotation.Yaw, 0.0f);
 
 	SetActorRotation(CharacterRotation);
 
-	FVector Start = GetActorLocation();
-	FVector AttackStart = Start + (AttackDirection * BasicAttackStartDistance);
-	FVector End = Start + (AttackDirection * BasicAttackEndDistance);
-
-	TArray<FHitResult> HitResults;
-	FCollisionQueryParams QueryParams;
-	QueryParams.AddIgnoredActor(this);
-
-	FCollisionShape AttackSweep = FCollisionShape::MakeCapsule(BasicAttackRadius, BasicAttackHalfHeight);
-
-	bool bHit = GetWorld()->SweepMultiByChannel(HitResults, AttackStart, End, FQuat::Identity, ECC_Pawn, AttackSweep, QueryParams);
-
 	//DAMAGE TYPING FOR SPELLS
 	UE_LOG(LogTemp, Warning, TEXT("[WIZARD] bElementSelected = %s"), (bElementSelected ? TEXT("TRUE") : TEXT("FALSE")));
 	const FGameplayTag DamageType = bElementSelected //used in conjuction with right click
-	? 
-	UGameplayAbilitySystemLibrary::GetSpecificTagFromContainer(ElementalBasicAttackDamageTypes, ControlledChaosBlastElementalDamageType) 
-	: 
+	?
+	UGameplayAbilitySystemLibrary::GetSpecificTagFromContainer(ElementalBasicAttackDamageTypes, ControlledChaosBlastElementalDamageType)
+	:
 	UGameplayAbilitySystemLibrary::GetRandomTagFromContainer(ElementalBasicAttackDamageTypes);
 
-	TSet<AActor*> damagedActors;
-	if(bHit)
+	UE_LOG(LogTemp, Warning, TEXT("[WIZARD BASIC ATTACK] Damage Type = %s."), *DamageType.ToString());
+
+	AWizardChaosBolt* ChaosBolt = GetPooledChaosBolt(DamageType);
+	if(!ChaosBolt)
 	{
-		for(auto& Hit : HitResults)
+		UE_LOG(LogTemp, Warning, TEXT("[WIZARD BASIC ATTACK] No Chaos Bolt class for %s."), *DamageType.ToString());
+		return;
+	}
+
+	const FVector Start = GetActorLocation() + (AttackDirection * BasicAttackStartDistance);
+	ChaosBolt->LaunchBolt(Start, AttackDirection, DamageType, GetElementColor(DamageType), BasicAttackEndDistance);
+}
+
+void AWizardCharacter::FillChaosBoltPool()
+{
+	//one set of bolts per class, elements sharing a class share bolts
+	TSet<UClass*> BoltClasses;
+	for(const TPair<FGameplayTag, TSubclassOf<AWizardChaosBolt>>& Entry : ChaosBoltClasses)
+	{
+		if(Entry.Value)
 		{
-			AActor* HitActor = Hit.GetActor();
-			if(HitActor)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[SERVER] Basic Attack Hit: %s"), *HitActor->GetName());
-
-				bool bAlreadyHit = false;
-				damagedActors.Add(HitActor, &bAlreadyHit);
-
-				//do this in base wizard
-				if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
-				{
-					DealDamage(HitActor, BasicAttackDamage * CelestialDamageMultiplicationStrength, DamageType);
-				}
-				else
-				{
-					DealDamage(HitActor, BasicAttackDamage, DamageType);
-				}
-
-				//elemental stacks, once per enemy per attack
-				if(!bAlreadyHit && HitActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(HitActor))
-				{
-					AActor* EnemyActor = IEnemyInterface::Execute_GetEnemyActor(HitActor);
-					if(IsValid(EnemyActor))
-					{
-						ApplyElementalStacks(EnemyActor, DamageType);
-					}
-				}
-			}
+			BoltClasses.Add(Entry.Value);
 		}
 	}
 
-	ElementalDamageType = bElementSelected ? ControlledChaosBlastElementalDamageType : 0;
-	// Matches the cases in MulticastBasicAttackFX
-	// probably implement color variance by about 5% - 15% so its not too basic
-	if(DamageType == GameplayTags::Combat::DamageTypes::Lightning)
+	for(UClass* BoltClass : BoltClasses)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[WIZARD BASIC ATTACK] Damage Type = Lightning."));
-		
-		ElementalDamageType = 0;
+		for(int32 Index = 0; Index < ChaosBoltPoolSize; Index++)
+		{
+			SpawnPooledChaosBolt(BoltClass);
+		}
 	}
-	else if(DamageType == GameplayTags::Combat::DamageTypes::Fire)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[WIZARD BASIC ATTACK] Damage Type = Fire."));
-		ElementalDamageType = 1;
-	}
-	else if(DamageType == GameplayTags::Combat::DamageTypes::Frost)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[WIZARD BASIC ATTACK] Damage Type = Frost."));
-		ElementalDamageType = 2;
-	}
-	else if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[WIZARD BASIC ATTACK] Damage Type = Celestial."));
-		ElementalDamageType = 3;
-	}
-
-	MulticastBasicAttackFX(AttackStart, End, bHit);
-
-	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &AWizardCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
 }
 
-void AWizardCharacter::MulticastBasicAttackFX_Implementation(FVector Start, FVector End, bool bHit)
+AWizardChaosBolt* AWizardCharacter::GetPooledChaosBolt(const FGameplayTag& DamageType)
 {
-	FColor ElementalType = FColor::White;
-
-	const float ColorVariant = FMath::FRandRange(-2.5f, 2.5f);
-	// UE_LOG(LogTemp, Warning, TEXT("Color Variant Percentage : %f"), ColorVariant);
-
-	switch(ElementalDamageType)
+	const TSubclassOf<AWizardChaosBolt>* BoltClass = ChaosBoltClasses.Find(DamageType);
+	if(!BoltClass || !*BoltClass)
 	{
-		case 0: //lightning
-			ElementalType = FColor(39 + ColorVariant, 224 + ColorVariant, 245 + ColorVariant);
-			
-			break;
-		case 1: //fire
-			ElementalType = FColor(245 + ColorVariant, 87 + ColorVariant, 39 + ColorVariant);
-			
-			break;
-		case 2: //ice
-			ElementalType = FColor(61 + ColorVariant, 169 + ColorVariant, 253 + ColorVariant);
-			
-			break;
-		case 3: //Celestial
-			ElementalType = FColor(140 + ColorVariant, 71 + ColorVariant, 67 + ColorVariant);
-			
-			break;
-		default:
-			break;
+		return nullptr;
 	}
 
-	DrawDebugCapsule(GetWorld(), Start, BasicAttackHalfHeight, BasicAttackRadius, FQuat::Identity, FColor::Yellow, false, 1.0f);
+	for(AWizardChaosBolt* ChaosBolt : ChaosBoltPool)
+	{
+		if(IsValid(ChaosBolt) && !ChaosBolt->IsInUse() && ChaosBolt->GetClass() == *BoltClass)
+		{
+			return ChaosBolt;
+		}
+	}
 
-	DrawDebugCapsule(GetWorld(), End, BasicAttackHalfHeight, BasicAttackRadius, FQuat::Identity, ElementalType, false, 1.0f);
+	//all of them are flying, grow the pool
+	return SpawnPooledChaosBolt(*BoltClass);
+}
+
+AWizardChaosBolt* AWizardCharacter::SpawnPooledChaosBolt(TSubclassOf<AWizardChaosBolt> BoltClass)
+{
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AWizardChaosBolt* ChaosBolt = GetWorld()->SpawnActor<AWizardChaosBolt>(BoltClass, GetActorLocation(), FRotator::ZeroRotator, SpawnParams);
+	if(ChaosBolt)
+	{
+		ChaosBoltPool.Add(ChaosBolt);
+	}
+
+	return ChaosBolt;
+}
+
+void AWizardCharacter::ChaosBoltExploded(const FVector& ImpactPoint, AActor* DirectHitActor, const FGameplayTag& DamageType)
+{
+	if(!HasAuthority())
+	{
+		return;
+	}
+
+	TSet<AActor*> HitEnemies;
+	GetEnemiesInRadius(ImpactPoint, ChaosBoltExplosionRadius, HitEnemies);
+
+	//whatever the bolt hit directly always takes the blast
+	if(IsValid(DirectHitActor) && DirectHitActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(DirectHitActor))
+	{
+		AActor* EnemyActor = IEnemyInterface::Execute_GetEnemyActor(DirectHitActor);
+		if(IsValid(EnemyActor))
+		{
+			HitEnemies.Add(EnemyActor);
+		}
+	}
+
+	for(AActor* EnemyActor : HitEnemies)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[SERVER] Basic Attack Hit: %s"), *EnemyActor->GetName());
+
+		//this hero's stats, added flat on top of the base amount
+		float DamageAmount = 0.0f;
+		float SpellPower = 0.0f;
+		float AttackPower = 0.0f;
+		if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+		{
+			SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+			AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+		}
+
+		//do this in base wizard
+		if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
+		{
+			DamageAmount = (BasicAttackDamage * CelestialDamageMultiplicationStrength) + (SpellPower * DamageCoefficient);
+			DealDamage(EnemyActor, DamageAmount, DamageType);
+		}
+		else
+		{
+			DamageAmount = BasicAttackDamage + (SpellPower * DamageCoefficient);
+			DealDamage(EnemyActor, DamageAmount, DamageType);
+		}
+
+		//elemental stacks, once per enemy per bolt (damage might have killed it)
+		if(IEnemyInterface::Execute_IsEnemyActive(EnemyActor))
+		{
+			ApplyElementalStacks(EnemyActor, DamageType);
+		}
+	}
+
+	MulticastChaosBoltExplosionFX(ImpactPoint, GetElementColor(DamageType));
+}
+
+void AWizardCharacter::MulticastChaosBoltExplosionFX_Implementation(FVector Origin, FColor ElementColor)
+{
+	DrawDebugSphere(GetWorld(), Origin, ChaosBoltExplosionRadius, 16, ElementColor, false, 1.0f);
 }
 
 //resets basic attack cd
@@ -921,6 +963,38 @@ void AWizardCharacter::ConeExplosion()
 	SetActorRotation(YawRotation);
 
 	//grab everything that could be inside the cone, then filter by inner circle / cone angle
+	TSet<AActor*> NearbyEnemies;
+	GetEnemiesInRadius(Origin, ControlledChaosBlastEndDistance, NearbyEnemies);
+
+	for(AActor* EnemyActor : NearbyEnemies)
+	{
+		if(!IsInConeExplosion(Origin, ConeDirection, EnemyActor->GetActorLocation()))
+		{
+			continue;
+		}
+
+		UE_LOG(LogTemp, Warning, TEXT("[WIZARD CONE EXPLOSION] Hit %s"), *EnemyActor->GetName());
+
+		float DamageAmount = 0.0f;
+		float SpellPower = 0.0f;
+		float AttackPower = 0.0f;
+		if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+		{
+			SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+			AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+		}
+
+		DamageAmount = ConeExplosionDamage + (SpellPower * DamageCoefficient);
+		DealDamage(EnemyActor, DamageAmount, DamageType);
+		ApplyConeExplosionEffect(EnemyActor, DamageType);
+	}
+
+	MulticastConeExplosionFX(Origin, ConeDirection, GetElementColor(DamageType));
+}
+
+// active enemies overlapping a sphere, shared by basic attack and cone explosion
+void AWizardCharacter::GetEnemiesInRadius(const FVector& Origin, float Radius, TSet<AActor*>& OutEnemies) const
+{
 	TArray<FOverlapResult> OverlapResults;
 
 	FCollisionQueryParams QueryParams;
@@ -929,11 +1003,8 @@ void AWizardCharacter::ConeExplosion()
 	FCollisionObjectQueryParams ObjectParams;
 	ObjectParams.AddObjectTypesToQuery(ECC_Pawn);
 
-	const FCollisionShape ExplosionSphere = FCollisionShape::MakeSphere(ControlledChaosBlastEndDistance);
+	const FCollisionShape ExplosionSphere = FCollisionShape::MakeSphere(Radius);
 	GetWorld()->OverlapMultiByObjectType(OverlapResults, Origin, FQuat::Identity, ObjectParams, ExplosionSphere, QueryParams);
-
-	//enemies can have multiple components overlapping
-	TSet<AActor*> HitEnemies;
 
 	for(const FOverlapResult& OverlapHits : OverlapResults)
 	{
@@ -954,43 +1025,34 @@ void AWizardCharacter::ConeExplosion()
 			continue;
 		}
 
+		//enemies can have multiple components overlapping, the set keeps one each
 		AActor* EnemyActor = IEnemyInterface::Execute_GetEnemyActor(HitActor);
-		if(!IsValid(EnemyActor) || HitEnemies.Contains(EnemyActor))
+		if(IsValid(EnemyActor))
 		{
-			continue;
+			OutEnemies.Add(EnemyActor);
 		}
-
-		if(!IsInConeExplosion(Origin, ConeDirection, EnemyActor->GetActorLocation()))
-		{
-			continue;
-		}
-
-		HitEnemies.Add(EnemyActor);
-		UE_LOG(LogTemp, Warning, TEXT("[WIZARD CONE EXPLOSION] Hit %s"), *EnemyActor->GetName());
-
-		DealDamage(EnemyActor, ConeExplosionDamage, DamageType);
-		ApplyConeExplosionEffect(EnemyActor, DamageType);
 	}
+}
 
-	FColor ElementColor = FColor::White;
+FColor AWizardCharacter::GetElementColor(const FGameplayTag& DamageType)
+{
 	if(DamageType == GameplayTags::Combat::DamageTypes::Lightning)
 	{
-		ElementColor = FColor(39, 224, 245);
+		return FColor(39, 224, 245);
 	}
-	else if(DamageType == GameplayTags::Combat::DamageTypes::Fire)
+	if(DamageType == GameplayTags::Combat::DamageTypes::Fire)
 	{
-		ElementColor = FColor(245, 87, 39);
+		return FColor(245, 87, 39);
 	}
-	else if(DamageType == GameplayTags::Combat::DamageTypes::Frost)
+	if(DamageType == GameplayTags::Combat::DamageTypes::Frost)
 	{
-		ElementColor = FColor(61, 169, 253);
+		return FColor(61, 169, 253);
 	}
-	else if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
+	if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
 	{
-		ElementColor = FColor(140, 71, 67);
+		return FColor(140, 71, 67);
 	}
-
-	MulticastConeExplosionFX(Origin, ConeDirection, ElementColor);
+	return FColor::White;
 }
 
 bool AWizardCharacter::IsInConeExplosion(const FVector& Origin, const FVector& ConeDirection, const FVector& EnemyLocation) const
@@ -1071,7 +1133,17 @@ void AWizardCharacter::ApplyShock(ACharacter* EnemyCharacter)
 		GetWorldTimerManager().ClearTimer(ShockData.StackTimerHandle);
 		ShockedEnemies.Remove(EnemyCharacter);
 
-		DealDamage(EnemyCharacter, LightningOverloadDamage, GameplayTags::Combat::DamageTypes::Lightning);
+		float DamageAmount = 0.0f;
+		float SpellPower = 0.0f;
+		float AttackPower = 0.0f;
+		if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+		{
+			SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+			AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+		}
+
+		DamageAmount = LightningOverloadDamage + (SpellPower * DamageCoefficient);
+		DealDamage(EnemyCharacter, DamageAmount, GameplayTags::Combat::DamageTypes::Lightning);
 
 		//overload damage might have killed it
 		if(IEnemyInterface::Execute_IsEnemyActive(EnemyCharacter))
@@ -1280,8 +1352,19 @@ void AWizardCharacter::TickBurn(TWeakObjectPtr<AActor> EnemyActor)
 		return;
 	}
 
+	float DamageAmount = 0.0f;
+	float SpellPower = 0.0f;
+	float AttackPower = 0.0f;
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+	}
+
 	BurnData->TicksRemaining--;
-	DealDamage(EnemyActor.Get(), BurnDamagePerStack * BurnData->Stacks, GameplayTags::Combat::DamageTypes::Fire);
+
+	DamageAmount = BurnDamagePerStack * BurnData->Stacks + (SpellPower * DamageCoefficient);
+	DealDamage(EnemyActor.Get(), DamageAmount, GameplayTags::Combat::DamageTypes::Fire);
 }
 
 // Celestial - Deal Multiplied Damage
@@ -1303,7 +1386,17 @@ void AWizardCharacter::DealMultipliedDamage(AActor* EnemyActor)
 	}
 
 	//deals damage once again
-	DealDamage(EnemyActor, ConeExplosionDamage,GameplayTags::Combat::DamageTypes::Celestial);
+	float DamageAmount = 0.0f;
+	float SpellPower = 0.0f;
+	float AttackPower = 0.0f;
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+	}
+
+	DamageAmount = ConeExplosionDamage + (SpellPower * DamageCoefficient);
+	DealDamage(EnemyActor, DamageAmount,GameplayTags::Combat::DamageTypes::Celestial);
 }
 
 void AWizardCharacter::ClearConeExplosionEffects()
