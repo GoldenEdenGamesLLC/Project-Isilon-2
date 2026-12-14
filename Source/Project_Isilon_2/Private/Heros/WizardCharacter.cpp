@@ -766,6 +766,7 @@ void AWizardCharacter::PerformBasicAttack(FRotator AimRotation)
 		return;
 	}
 
+	//change, there should be no momentum loss
 	const FVector Start = GetActorLocation() + (AttackDirection * BasicAttackStartDistance);
 	ChaosBolt->LaunchBolt(Start, AttackDirection, DamageType, GetElementColor(DamageType), BasicAttackEndDistance);
 }

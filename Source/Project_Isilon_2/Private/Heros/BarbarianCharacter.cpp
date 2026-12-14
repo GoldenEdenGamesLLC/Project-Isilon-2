@@ -424,7 +424,6 @@ void ABarbarianCharacter::EnterGhostMode()
 		Capsule->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 
 		const ECollisionResponse response = Capsule->GetCollisionResponseToChannel(ECC_Pawn);
-		//UE_LOG(LogTemp, Warning, TEXT("[%s] ENTER GHOST | %s | Pawn=%d"), HasAuthority() ? TEXT("SERVER") : TEXT("CLIENT"), *GetName(), (int32)Capsule->GetCollisionResponseToChannel(ECC_Pawn));
 	}
 }
 

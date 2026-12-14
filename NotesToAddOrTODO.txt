@@ -32,6 +32,7 @@ Wizard
 10. Implement Blink
 11. Implement Meteor Smash
 12. When teleporting, make character go invisible.
+13. When launching AA and jumping, the movement is halted.
 
 Ranger
 1. DONE Implement basics - Move, Look, Jump, Interact

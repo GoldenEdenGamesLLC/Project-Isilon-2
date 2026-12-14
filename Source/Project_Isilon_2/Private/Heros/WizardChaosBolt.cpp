@@ -10,6 +10,9 @@
 #include "TimerManager.h"
 #include "DrawDebugHelpers.h"
 
+//ignores players and focuses on enemies
+#define ECC_Enemy ECC_GameTraceChannel1
+
 AWizardChaosBolt::AWizardChaosBolt()
 {
 	bReplicates = true;
