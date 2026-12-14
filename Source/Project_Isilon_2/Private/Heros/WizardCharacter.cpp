@@ -51,10 +51,10 @@ AWizardCharacter::AWizardCharacter()
 	ElementalBasicAttackDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Celestial);
 
 	//plain bolt for every element until Blueprint children are plugged in
-	for(const FGameplayTag& DamageType : ElementalBasicAttackDamageTypes)
-	{
-		ChaosBoltClasses.Add(DamageType, AWizardChaosBolt::StaticClass());
-	}
+	LightningChaosBoltClass = AWizardChaosBolt::StaticClass();
+	FireChaosBoltClass = AWizardChaosBolt::StaticClass();
+	FrostChaosBoltClass = AWizardChaosBolt::StaticClass();
+	CelestialChaosBoltClass = AWizardChaosBolt::StaticClass();
 
 	//spring arm
 	cameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -774,11 +774,11 @@ void AWizardCharacter::FillChaosBoltPool()
 {
 	//one set of bolts per class, elements sharing a class share bolts
 	TSet<UClass*> BoltClasses;
-	for(const TPair<FGameplayTag, TSubclassOf<AWizardChaosBolt>>& Entry : ChaosBoltClasses)
+	for(const FGameplayTag& DamageType : ElementalBasicAttackDamageTypes)
 	{
-		if(Entry.Value)
+		if(UClass* BoltClass = GetChaosBoltClass(DamageType))
 		{
-			BoltClasses.Add(Entry.Value);
+			BoltClasses.Add(BoltClass);
 		}
 	}
 
@@ -791,24 +791,46 @@ void AWizardCharacter::FillChaosBoltPool()
 	}
 }
 
+TSubclassOf<AWizardChaosBolt> AWizardCharacter::GetChaosBoltClass(const FGameplayTag& DamageType) const
+{
+	if(DamageType == GameplayTags::Combat::DamageTypes::Lightning)
+	{
+		return LightningChaosBoltClass;
+	}
+	if(DamageType == GameplayTags::Combat::DamageTypes::Fire)
+	{
+		return FireChaosBoltClass;
+	}
+	if(DamageType == GameplayTags::Combat::DamageTypes::Frost)
+	{
+		return FrostChaosBoltClass;
+	}
+	if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
+	{
+		return CelestialChaosBoltClass;
+	}
+
+	return nullptr;
+}
+
 AWizardChaosBolt* AWizardCharacter::GetPooledChaosBolt(const FGameplayTag& DamageType)
 {
-	const TSubclassOf<AWizardChaosBolt>* BoltClass = ChaosBoltClasses.Find(DamageType);
-	if(!BoltClass || !*BoltClass)
+	const TSubclassOf<AWizardChaosBolt> BoltClass = GetChaosBoltClass(DamageType);
+	if(!BoltClass)
 	{
 		return nullptr;
 	}
 
 	for(AWizardChaosBolt* ChaosBolt : ChaosBoltPool)
 	{
-		if(IsValid(ChaosBolt) && !ChaosBolt->IsInUse() && ChaosBolt->GetClass() == *BoltClass)
+		if(IsValid(ChaosBolt) && !ChaosBolt->IsInUse() && ChaosBolt->GetClass() == BoltClass)
 		{
 			return ChaosBolt;
 		}
 	}
 
 	//all of them are flying, grow the pool
-	return SpawnPooledChaosBolt(*BoltClass);
+	return SpawnPooledChaosBolt(BoltClass);
 }
 
 AWizardChaosBolt* AWizardCharacter::SpawnPooledChaosBolt(TSubclassOf<AWizardChaosBolt> BoltClass)

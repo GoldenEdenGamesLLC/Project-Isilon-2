@@ -5,6 +5,7 @@
 
 #include "Heros/WizardCharacter.h"
 #include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -31,11 +32,15 @@ AWizardChaosBolt::AWizardChaosBolt()
 	CollisionSphere->CanCharacterStepUpOn = ECB_No;
 	RootComponent = CollisionSphere;
 
+	ChaosBoltMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ChaosBoltMesh"));
+	ChaosBoltMesh->SetupAttachment(CollisionSphere);
+	ChaosBoltMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ChaosBoltMesh->SetCanEverAffectNavigation(false);
+
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileMovement"));
 	ProjectileMovement->InitialSpeed = 3000.0f;
 	ProjectileMovement->MaxSpeed = 3000.0f;
 	ProjectileMovement->ProjectileGravityScale = 0.0f;
-	// ProjectileMovement->ProjectileGravityScale = 0.5f;
 	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->bAutoActivate = false;
 
@@ -52,6 +57,12 @@ void AWizardChaosBolt::BeginPlay()
 	if(AActor* Wizard = GetOwner())
 	{
 		CollisionSphere->IgnoreActorWhenMoving(Wizard, true);
+
+		//stops the wizard from getting pushed back
+		if(UPrimitiveComponent* WizardRoot = Cast<UPrimitiveComponent>(Wizard->GetRootComponent()))
+		{
+			WizardRoot->IgnoreActorWhenMoving(this, true);
+		}
 	}
 }
 
@@ -97,6 +108,7 @@ void AWizardChaosBolt::OnRep_Launch()
 	}
 
 	SetActorLocationAndRotation(Launch.Start, Launch.Direction.Rotation(), false, nullptr, ETeleportType::ResetPhysics);
+	ChaosBoltMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	CollisionSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	SetActorHiddenInGame(false);
 

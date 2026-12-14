@@ -8,7 +8,8 @@ Niceties
 4a. Have an owl or something drop and scan the area for chests/item drops.
 
 Heroes
-1. Find out why Attack Power and Spell Power arent being received in DealDamage function.
+1. DONE Find out why Attack Power and Spell Power arent being received in DealDamage function.
+2. Implement a Sprint.
 
 Barbarian
 1. Have Player Take Damage
@@ -18,6 +19,7 @@ Barbarian
 5. Health Bar
 6. Show Cooldowns
 7. Implement fall damage
+8. Chains of Rage doing damage 3x???
 	
 Wizard
 1. DONE Change interaction to be plugged into each character.
@@ -28,10 +30,11 @@ Wizard
 6. Health Bar
 7. Show Cooldowns
 8. Implement fall damage
-9. Implement Chaos Bolt
+9. DONE Implement Chaos Bolt 
 10. Implement Blink
 11. Implement Meteor Smash
-12. When teleporting, make character go invisible.
+12. When teleporting, make character go invisible and follow character.
+13. DONE Motion stops on Wizard when AA.
 
 Ranger
 1. DONE Implement basics - Move, Look, Jump, Interact

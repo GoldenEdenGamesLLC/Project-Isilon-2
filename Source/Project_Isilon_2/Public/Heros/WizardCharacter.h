@@ -171,6 +171,19 @@ private:
 	bool bCanBasicAttack = true;
 	FTimerHandle BasicAttackCooldownTimerHandle;
 	
+	// one bolt per element, pick the Blueprint child for each
+	UPROPERTY(EditDefaultsOnly, Category = "Chaos Bolt Ability|Bolt")
+	TSubclassOf<AWizardChaosBolt> LightningChaosBoltClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Chaos Bolt Ability|Bolt")
+	TSubclassOf<AWizardChaosBolt> FireChaosBoltClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Chaos Bolt Ability|Bolt")
+	TSubclassOf<AWizardChaosBolt> FrostChaosBoltClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Chaos Bolt Ability|Bolt")
+	TSubclassOf<AWizardChaosBolt> CelestialChaosBoltClass;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
 	// float BasicAttackSpeed = 1.0f;
 	float BasicAttackSpeed = 0.33f;
@@ -180,9 +193,6 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta = (Categories = "Combat.DamageType"))
 	FGameplayTagContainer ElementalBasicAttackDamageTypes;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta = (Categories = "Combat.DamageType"))
-	TMap<FGameplayTag, TSubclassOf<AWizardChaosBolt>> ChaosBoltClasses;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta = (ClampMin = "1"))
 	int32 ChaosBoltPoolSize = 10;
@@ -201,6 +211,7 @@ private:
 	TArray<TObjectPtr<AWizardChaosBolt>> ChaosBoltPool;
 
 	void FillChaosBoltPool();
+	TSubclassOf<AWizardChaosBolt> GetChaosBoltClass(const FGameplayTag& DamageType) const;
 	AWizardChaosBolt* GetPooledChaosBolt(const FGameplayTag& DamageType);
 	AWizardChaosBolt* SpawnPooledChaosBolt(TSubclassOf<AWizardChaosBolt> BoltClass);
 

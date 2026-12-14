@@ -8,6 +8,7 @@
 #include "WizardChaosBolt.generated.h"
 
 class USphereComponent;
+class UStaticMeshComponent;
 class UProjectileMovementComponent;
 
 // everything clients need to fly a bolt themselves
@@ -58,6 +59,10 @@ protected:
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Chaos Bolt")
 	TObjectPtr<USphereComponent> CollisionSphere;
+
+	// visual only, plug the axe mesh in on the Blueprint child
+	UPROPERTY(VisibleAnywhere, Category = "Chaos Bolt")
+	TObjectPtr<UStaticMeshComponent> ChaosBoltMesh;
 
 	UPROPERTY(VisibleAnywhere, Category = "Chaos Bolt")
 	TObjectPtr<UProjectileMovementComponent> ProjectileMovement;
