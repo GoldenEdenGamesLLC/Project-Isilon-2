@@ -8,6 +8,7 @@
 #include "Components/SphereComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Heros/InteractableActor.h"
+#include "Heros/BarbarianChainsOfRageAxe.h"
 #include "Data/GameplayTags.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
 #include "Interfaces/EnemyInterface.h"
@@ -90,14 +91,33 @@ ABarbarianCharacter::ABarbarianCharacter()
 
 	//Rotation
 	charMoveComp->RotationRate = FRotator(0.0f, 500.0f, 0.0f);
+
+	//plain axe until the Blueprint child is plugged in
+	ChainsOfRageAxeClass = ABarbarianChainsOfRageAxe::StaticClass();
 }
 
 void ABarbarianCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
 	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &ABarbarianCharacter::OnInteractionSphereBeginOverlap);
 	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &ABarbarianCharacter::OnInteractionSphereEndOverlap);
+
+	if(HasAuthority())
+	{
+		SpawnChainsOfRageAxe();
+	}
+}
+
+void ABarbarianCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if(HasAuthority() && IsValid(ChainsOfRageAxe))
+	{
+		ChainsOfRageAxe->Destroy();
+		ChainsOfRageAxe = nullptr;
+	}
+
+	Super::EndPlay(EndPlayReason);
 }
 
 void ABarbarianCharacter::PawnClientRestart()
@@ -881,21 +901,56 @@ void ABarbarianCharacter::ServerChainsOfRage_Implementation(FVector AimStart, FV
 
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(HitResult, AimStart, TraceEnd, ECC_Visibility, QueryParams);
 
-	FVector ImpactPoint = TraceEnd;
+	FVector AimPoint = TraceEnd;
 
 	if(bHit)
 	{
-		ImpactPoint = HitResult.ImpactPoint;
+		AimPoint = HitResult.ImpactPoint;
 	}
 
-	ChainsOfRageCenter = ImpactPoint;
+	GetWorldTimerManager().SetTimer(UltimateCooldownTimerHandle, this, &ABarbarianCharacter::ResetChainsOfRageCooldown, ChainsOfRageCooldownTime, false);
 
-	const FVector WeaponStart = GetActorLocation() + FVector(0.0f, 0.0f, 50.0f);
-	MulticastUltimateThrowFX(WeaponStart, ImpactPoint, bHit);
+	if(!IsValid(ChainsOfRageAxe))
+	{
+		SpawnChainsOfRageAxe();
+	}
+
+	if(!ChainsOfRageAxe)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] No axe to throw, chaining at the aim point."));		ChainsOfRageAxeLanded(AimPoint);
+		return;
+	}
+
+	//throw from the Barbarian toward whatever the crosshair is on, the axe tells us where it lands
+	const FVector ThrowStart = GetActorLocation() + GetActorRotation().RotateVector(ChainsOfRageThrowOffset);
+	const FVector ThrowDirection = (AimPoint - ThrowStart).GetSafeNormal();
+
+	ChainsOfRageAxe->ThrowAxe(ThrowStart, ThrowDirection);
+}
+
+void ABarbarianCharacter::SpawnChainsOfRageAxe()
+{
+	if(!ChainsOfRageAxeClass)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	ChainsOfRageAxe = GetWorld()->SpawnActor<ABarbarianChainsOfRageAxe>(ChainsOfRageAxeClass, GetActorLocation(), FRotator::ZeroRotator, SpawnParams);
+}
+
+void ABarbarianCharacter::ChainsOfRageAxeLanded(const FVector& ImpactPoint)
+{
+	if(!HasAuthority())
+	{
+		return;
+	}
 
 	PostImpactChainsOfRage(ImpactPoint);
-
-	GetWorldTimerManager().SetTimer(UltimateCooldownTimerHandle, this, &ABarbarianCharacter::ResetChainsOfRageCooldown, ChainsOfRageCooldownTime, false);
 }
 
 void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
@@ -959,12 +1014,6 @@ void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
 
 	GetWorldTimerManager().SetTimer(ChainsOfRageTetherHandle, this, &ABarbarianCharacter::UpdateChainsOfRageTethers, 0.02f, true);
 	GetWorldTimerManager().SetTimer(ChainsOfRageDurationHandle, this, &ABarbarianCharacter::EndChainsOfRage, ChainsOfRageDuration, false);
-}
-
-void ABarbarianCharacter::MulticastUltimateThrowFX_Implementation(FVector Start, FVector End, bool bHit)
-{
-	DrawDebugLine(GetWorld(), Start, End, FColor::White, false, 2.0f, 0, 4.0f);
-	DrawDebugSphere(GetWorld(), End, 30.0f, 16, FColor::Blue, false, ChainsOfRageDuration);
 }
 
 void ABarbarianCharacter::UpdateChainsOfRageTethers()
@@ -1303,6 +1352,12 @@ void ABarbarianCharacter::EndChainsOfRage()
 	bChainsOfRageReactivationActive = false;
 
 	ChainsOfRageTargets.Empty();
+
+	//chains are gone, the axe goes back to the Barbarian
+	if(IsValid(ChainsOfRageAxe))
+	{
+		ChainsOfRageAxe->ReturnToBarbarian();
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Tether's released."))
 }
 

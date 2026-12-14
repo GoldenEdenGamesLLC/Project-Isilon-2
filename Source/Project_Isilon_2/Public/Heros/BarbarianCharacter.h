@@ -15,6 +15,7 @@ class USphereComponent;
 class UInputAction;
 class UUserWidget;
 class ACharacter;
+class ABarbarianChainsOfRageAxe;
 
 struct FInputActionInstance;
 struct FInputActionValue;
@@ -49,8 +50,12 @@ public:
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
+	// Server only. The thrown Chains of Rage axe hit land, chain enemies around it
+	void ChainsOfRageAxeLanded(const FVector& ImpactPoint);
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PawnClientRestart() override;
 
 	//Jump overrides
@@ -189,8 +194,23 @@ private:
 
 	FVector ChainsOfRageCenter;
 
+	// how far the crosshair trace looks for an aim point, the axe itself flies until it hits land
 	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability")
 	float ChainsOfRageThrowDistance = 2500.0f;
+
+	// swap in the Blueprint child that has the axe mesh
+	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability|Axe")
+	TSubclassOf<ABarbarianChainsOfRageAxe> ChainsOfRageAxeClass;
+
+	// where on the Barbarian the axe leaves from
+	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability|Axe")
+	FVector ChainsOfRageThrowOffset = FVector(50.0f, 0.0f, 50.0f);
+
+	// one axe, spawned once on the server and reused every throw
+	UPROPERTY()
+	TObjectPtr<ABarbarianChainsOfRageAxe> ChainsOfRageAxe;
+
+	void SpawnChainsOfRageAxe();
 
 	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability")
 	float ChainsOfRageCooldownTime = 3.0f; //maybe lower time
@@ -271,9 +291,6 @@ private:
 	
 	void StartChainsOfRageKnockback(ACharacter* EnemyCharacter, const FVector& SlamCenter);
 	void UpdateChainsOfRageKnockback();
-
-	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastUltimateThrowFX(FVector Start, FVector End, bool bHit);
 
 	void EndChainsOfRage();
 

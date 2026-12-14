@@ -35,7 +35,6 @@ AWizardChaosBolt::AWizardChaosBolt()
 	ProjectileMovement->InitialSpeed = 3000.0f;
 	ProjectileMovement->MaxSpeed = 3000.0f;
 	ProjectileMovement->ProjectileGravityScale = 0.0f;
-	// ProjectileMovement->ProjectileGravityScale = 0.5f;
 	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->bAutoActivate = false;
 
@@ -52,6 +51,12 @@ void AWizardChaosBolt::BeginPlay()
 	if(AActor* Wizard = GetOwner())
 	{
 		CollisionSphere->IgnoreActorWhenMoving(Wizard, true);
+
+		//stops the wizard from getting pushed back
+		if(UPrimitiveComponent* WizardRoot = Cast<UPrimitiveComponent>(Wizard->GetRootComponent()))
+		{
+			WizardRoot->IgnoreActorWhenMoving(this, true);
+		}
 	}
 }
 
