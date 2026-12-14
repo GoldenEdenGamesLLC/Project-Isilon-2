@@ -27,6 +27,7 @@ ABarbarianChainsOfRageAxe::ABarbarianChainsOfRageAxe()
 	CollisionSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 
 	CollisionSphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	
 	//only land stops the axe, it flies through enemies
 	CollisionSphere->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
 	CollisionSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);

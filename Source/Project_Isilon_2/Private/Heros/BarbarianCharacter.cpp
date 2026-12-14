@@ -917,7 +917,8 @@ void ABarbarianCharacter::ServerChainsOfRage_Implementation(FVector AimStart, FV
 
 	if(!ChainsOfRageAxe)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] No axe to throw, chaining at the aim point."));		ChainsOfRageAxeLanded(AimPoint);
+		UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] No axe to throw, chaining at the aim point."));
+		ChainsOfRageAxeLanded(AimPoint);
 		return;
 	}
 
