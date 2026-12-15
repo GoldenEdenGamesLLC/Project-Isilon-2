@@ -34,7 +34,7 @@ AEnemyCharacter::AEnemyCharacter()
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.0f, 400.0f, 0.0f);
 
-	GetCharacterMovement()->MaxWalkSpeed = 300.0f;
+	GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
 }
 
 // Called when the game starts or when spawned
@@ -75,8 +75,6 @@ FVector AEnemyCharacter::GetEnemyTargetLocation_Implementation()
 //END ENEMY INTERFACING
 
 //Start Damage Taking Section
-//TODO::
-//1. BRING THIS TO GAMEPLAYABILITYSYSTEMLIBRARY
 float AEnemyCharacter::TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	if(!HasAuthority())
@@ -228,6 +226,7 @@ void AEnemyCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats, floa
 		MaxHealth = MeleeEnemyBaseHealth;
 		MeleeEnemyCurrentHealth = MaxHealth;
 		Damage = BaseDamage;
+		GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
 		InitHealthAttributes(MaxHealth);
 
 		return;
@@ -238,8 +237,9 @@ void AEnemyCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats, floa
 
 	const float currentHealthCoefficient = DifficultyStats->GetEnemyHealthCoefficient() * HealthScaling;
 	const float currentDamageCoefficient = DifficultyStats->GetEnemyDamageCoefficient() * DamageScaling;
-	
-	GetCharacterMovement()->MaxWalkSpeed = MovementSpeed;
+
+	//speed only scales with difficulty, not runtime growth
+	GetCharacterMovement()->MaxWalkSpeed = MovementSpeed * DifficultyStats->GetEnemySpeedCoefficient();
 	
 	MaxHealth = MeleeEnemyBaseHealth * currentHealthCoefficient;
 	MeleeEnemyCurrentHealth = MaxHealth;

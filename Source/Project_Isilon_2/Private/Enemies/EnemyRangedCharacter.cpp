@@ -37,7 +37,7 @@ AEnemyRangedCharacter::AEnemyRangedCharacter()
 	Movement->bOrientRotationToMovement = true;
 	Movement->RotationRate = FRotator(0.0f, 400.0f, 0.0f);
 	Movement->GravityScale = 0.0f;
-	Movement->MaxFlySpeed = 200.0f;
+	Movement->MaxFlySpeed = BaseFlySpeed;
 	Movement->MaxAcceleration = 300.f;
 	Movement->BrakingDecelerationFlying = 350.0f;
 
@@ -274,6 +274,7 @@ void AEnemyRangedCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats
 		RangedEnemyCurrentHealth = MaxHealth;
 		InitHealthAttributes(MaxHealth);
 		Damage = BaseDamage;
+		GetCharacterMovement()->MaxFlySpeed = BaseFlySpeed;
 
 		return;
 	}
@@ -283,7 +284,10 @@ void AEnemyRangedCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats
 
 	const float currentHealthCoefficient = DifficultyStats->GetEnemyHealthCoefficient() * HealthScaling;
 	const float currentDamageCoefficient = DifficultyStats->GetEnemyDamageCoefficient() * DamageScaling;
-	
+
+	//speed only scales with difficulty, not runtime growth
+	GetCharacterMovement()->MaxFlySpeed = BaseFlySpeed * DifficultyStats->GetEnemySpeedCoefficient();
+
 	MaxHealth = RangedEnemyBaseHealth * currentHealthCoefficient;
 	RangedEnemyCurrentHealth = MaxHealth;
 	InitHealthAttributes(MaxHealth);

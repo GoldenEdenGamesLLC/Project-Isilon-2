@@ -883,17 +883,25 @@ void AWizardCharacter::BasicAttackCompleted()
 
 void AWizardCharacter::ControlledChaosBlastPressed()
 {
+	if(!followCamera)
+	{
+		return;
+	}
+
+	//aim anywhere the camera looks, up and down included
+	const FVector AimDirection = followCamera->GetForwardVector().GetSafeNormal();
+
 	if(HasAuthority())
 	{
-		ServerPerformControlledChaosBlast_Implementation();
+		ServerPerformControlledChaosBlast_Implementation(AimDirection);
 	}
 	else
 	{
-		ServerPerformControlledChaosBlast();
+		ServerPerformControlledChaosBlast(AimDirection);
 	}
 }
 
-void AWizardCharacter::ServerPerformControlledChaosBlast_Implementation()
+void AWizardCharacter::ServerPerformControlledChaosBlast_Implementation(FVector_NetQuantizeNormal AimDirection)
 {
 	if(!bCanControlChaosBlast)
 	{
@@ -913,7 +921,7 @@ void AWizardCharacter::ServerPerformControlledChaosBlast_Implementation()
 		
 		//explosion
 		UE_LOG(LogTemp, Warning, TEXT("[WIZARD] Firing off explosion."));
-		ConeExplosion();
+		ConeExplosion(AimDirection);
 	}
 
 	//wheel
@@ -925,7 +933,7 @@ void AWizardCharacter::ServerPerformControlledChaosBlast_Implementation()
 	}
 }
 
-void AWizardCharacter::ConeExplosion()
+void AWizardCharacter::ConeExplosion(const FVector& AimDirection)
 {
 	if(!HasAuthority())
 	{
@@ -937,13 +945,11 @@ void AWizardCharacter::ConeExplosion()
 	//same index lookup as basic attack (index is 1 based)
 	const FGameplayTag DamageType = UGameplayAbilitySystemLibrary::GetSpecificTagFromContainer(ElementalBasicAttackDamageTypes, ControlledChaosBlastElementalDamageType);
 
-	//aim with the camera yaw, flat on the ground
-	const FRotator ControlRot = Controller ? Controller->GetControlRotation() : GetActorRotation();
-	const FRotator YawRotation(0.0f, ControlRot.Yaw, 0.0f);
-	const FVector ConeDirection = YawRotation.Vector();
+	//cone points wherever the camera aimed, the wizard only turns to face it
+	const FVector ConeDirection = AimDirection.GetSafeNormal();
 	const FVector Origin = GetActorLocation();
 
-	SetActorRotation(YawRotation);
+	SetActorRotation(FRotator(0.0f, ConeDirection.Rotation().Yaw, 0.0f));
 
 	//grab everything that could be inside the cone, then filter by inner circle / cone angle
 	TSet<AActor*> NearbyEnemies;
@@ -1040,13 +1046,12 @@ FColor AWizardCharacter::GetElementColor(const FGameplayTag& DamageType)
 
 bool AWizardCharacter::IsInConeExplosion(const FVector& Origin, const FVector& ConeDirection, const FVector& EnemyLocation) const
 {
-	//flatten so enemies above/below still count
-	FVector ToEnemy = EnemyLocation - Origin;
-	ToEnemy.Z = 0.0f;
+	//full 3D so the cone can point up, down or anywhere in between
+	const FVector ToEnemy = EnemyLocation - Origin;
 
 	const float DistanceSquared = ToEnemy.SizeSquared();
 
-	//inner circle where the cone starts
+	//inner sphere where the cone starts
 	if(DistanceSquared <= FMath::Square(ConeExplosionInnerRadius))
 	{
 		return true;
@@ -1059,7 +1064,7 @@ bool AWizardCharacter::IsInConeExplosion(const FVector& Origin, const FVector& C
 
 	//cone: angle between aim and enemy must be within half the cone width
 	const float HalfAngleCos = FMath::Cos(FMath::DegreesToRadians(ConeExplosionAngle * 0.5f));
-	const float Dot = FVector::DotProduct(ConeDirection.GetSafeNormal2D(), ToEnemy.GetSafeNormal());
+	const float Dot = FVector::DotProduct(ConeDirection.GetSafeNormal(), ToEnemy.GetSafeNormal());
 
 	return Dot >= HalfAngleCos;
 }
@@ -1423,10 +1428,11 @@ void AWizardCharacter::ClearConeExplosionEffects()
 
 void AWizardCharacter::MulticastConeExplosionFX_Implementation(FVector Origin, FVector ConeDirection, FColor ElementColor)
 {
-	DrawDebugCircle(GetWorld(), Origin, ConeExplosionInnerRadius, 32, FColor::Yellow, false, 1.0f, 0, 2.0f, FVector(1.0f, 0.0f, 0.0f), FVector(0.0f, 1.0f, 0.0f), false);
+	DrawDebugSphere(GetWorld(), Origin, ConeExplosionInnerRadius, 16, FColor::Yellow, false, 1.0f, 0, 1.0f);
 
-	const float HalfAngleRadians = FMath::DegreesToRadians(ConeExplosionAngle * 0.75f);
-	DrawDebugCone(GetWorld(), Origin, ConeDirection, ControlledChaosBlastEndDistance, HalfAngleRadians, FMath::DegreesToRadians(15.0f), 16, ElementColor, false, 1.0f);
+	//same half angle the hit check uses, so what you see is what gets hit
+	const float HalfAngleRadians = FMath::DegreesToRadians(ConeExplosionAngle * 0.5f);
+	DrawDebugCone(GetWorld(), Origin, ConeDirection, ControlledChaosBlastEndDistance, HalfAngleRadians, HalfAngleRadians, 16, ElementColor, false, 1.0f);
 }
 
 void AWizardCharacter::SelectingElement()

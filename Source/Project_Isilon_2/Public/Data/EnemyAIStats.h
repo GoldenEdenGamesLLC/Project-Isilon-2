@@ -28,16 +28,6 @@ public:
 		return Difficulty;
 	}
 
-	float GetDamageReceivedCoefficient() const
-	{
-		return DamageReceivedCoefficient;
-	}
-
-	float GetDamageDealtCoefficient() const
-	{
-		return DamageDealtCoefficient;
-	}
-
 	float GetEnemyHealthCoefficient() const
 	{
 		return EnemyHealthCoefficient;
@@ -58,23 +48,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Difficulty")
 	EGameDifficulty Difficulty = EGameDifficulty::Normal;
 
-	//damage received from enemies scaling
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Difficulty|Player")
-	float DamageReceivedCoefficient = 1.0f;
-
-	//damage dealt to enemies scaling
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Difficulty|Player")
-	float DamageDealtCoefficient = 1.0f;
-
-	//enemy health scaling
+	//enemy health scaling, also how long players take to kill them
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Difficulty|Enemy")
 	float EnemyHealthCoefficient = 1.0f;
 
-	//enemy damage scaling
+	//enemy damage scaling, also how hard players get hit
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Difficulty|Enemy")
 	float EnemyDamageCoefficient = 1.0f;
 
-	//possibly do to increase speed scaling? similar to zombies?
+	//enemy move speed scaling, not affected by runtime growth
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Difficulty|Enemy")
 	float EnemySpeedCoefficient = 1.0f;
 

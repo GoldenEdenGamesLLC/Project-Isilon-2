@@ -29,10 +29,10 @@ protected:
 	// ===========================================
 
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
-	float MeleeEnemyBaseHealth = 125.0f;
+	float MeleeEnemyBaseHealth = 85.0f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_MeleeEnemyCurrentHealth, VisibleAnywhere, BlueprintReadOnly, Category="Stats")
-	float MeleeEnemyCurrentHealth = 125.0f;
+	float MeleeEnemyCurrentHealth = 85.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
 	float BaseDamage = 6.0f;
@@ -85,7 +85,9 @@ protected:
 
 	void ApplyPoolState();
 
-	uint16 MovementSpeed = 350;
+	// walk speed before EnemySpeedCoefficient
+	UPROPERTY(EditDefaultsOnly, Category="Stats")
+	float MovementSpeed = 350.0f;
 
 public:	
 	// Called every frame
