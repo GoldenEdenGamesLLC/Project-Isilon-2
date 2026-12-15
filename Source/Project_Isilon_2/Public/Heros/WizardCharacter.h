@@ -81,12 +81,12 @@ protected:
 	//replicated overrides
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	//Teleport FX hooks for the Blueprint, called on every machine
-	UFUNCTION(BlueprintImplementableEvent, Category = "Teleporting")
-	void OnTeleportVanish(FVector Location);
+	//Dash FX hooks for the Blueprint, called on every machine
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dashing")
+	void OnDashStart(FVector Location);
 
-	UFUNCTION(BlueprintImplementableEvent, Category = "Teleporting")
-	void OnTeleportReappear(FVector Location);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dashing")
+	void OnDashEnd(FVector Location);
 
 private:
 	// ===========================================
@@ -104,65 +104,68 @@ private:
 	void ResetJumpCooldown();
 
 	// ===========================================
-	// Teleport
+	// Dash
 	// ===========================================
 
-	bool bCanTeleport = true;
-	bool bIsTeleporting = false;
-	bool bTeleportStartedOnGround = false;
-	float LastServerTeleportTime = -1000.0f;
-	FVector TeleportTargetLocation = FVector::ZeroVector;
+	bool bCanDash = true;
+	bool bIsDashing = false;
+	float LastServerDashTime = -1000.0f;
 
-	FTimerHandle TeleportCooldownTimerHandle;
-	FTimerHandle TeleportHiddenTimerHandle;
+	FTimerHandle DashCooldownTimerHandle;
+	FTimerHandle DashDurationTimerHandle;
 
-	//components we hid on vanish, so only those get shown again
-	TArray<TWeakObjectPtr<USceneComponent>> TeleportHiddenComponents;
+	//capsule responses we swap out while dashing, put back after
+	ECollisionResponse PreviousPawnCollisionResponse = ECR_Block;
+	ECollisionResponse PreviousProjectileCollisionResponse = ECR_Block;
+
+	//components we hid on dash start, so only those get shown again
+	TArray<TWeakObjectPtr<USceneComponent>> DashHiddenComponents;
 
 	//owner hides itself locally, everyone else follows this
-	UPROPERTY(ReplicatedUsing = OnRep_TeleportHidden)
-	bool bTeleportHidden = false;
+	UPROPERTY(ReplicatedUsing = OnRep_DashHidden)
+	bool bDashHidden = false;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Teleporting")
-	float TeleportDistance = 900.0f;
+	//server only, TakeDamage ignores every hit while this is set
+	bool bDashInvincible = false;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Teleporting")
-	float TeleportHiddenDuration = 0.15f;
+	UPROPERTY(EditDefaultsOnly, Category = "Dashing")
+	float DashStrength = 8000.0f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Teleporting")
-	float TeleportCooldownTime = 4.5f;
+	UPROPERTY(EditDefaultsOnly, Category = "Dashing")
+	float DashDuration = 0.15f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
-	TObjectPtr<UNiagaraSystem> TeleportVanishVFX;
+	UPROPERTY(EditDefaultsOnly, Category = "Dashing")
+	float DashCooldownTime = 4.5f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
-	TObjectPtr<UNiagaraSystem> TeleportReappearVFX;
+	UPROPERTY(EditDefaultsOnly, Category = "Dashing|FX")
+	TObjectPtr<UNiagaraSystem> DashStartVFX;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
-	TObjectPtr<USoundBase> TeleportVanishSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Dashing|FX")
+	TObjectPtr<UNiagaraSystem> DashEndVFX;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Teleporting|FX")
-	TObjectPtr<USoundBase> TeleportReappearSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Dashing|FX")
+	TObjectPtr<USoundBase> DashStartSound;
 
-	void TeleportPressed();
-	void ResetTeleportCooldown();
-	void FinishTeleport();
-	FVector GetTeleportAimTarget() const;
-	FVector FindTeleportDestination(const FVector& Start, const FVector& Target) const;
-	void SetTeleportHidden(bool bShouldHide);
-	void PlayTeleportFX(const FVector& Location, bool bVanish);
+	UPROPERTY(EditDefaultsOnly, Category = "Dashing|FX")
+	TObjectPtr<USoundBase> DashEndSound;
+
+	void DashPressed();
+	void StartDash(const FVector& DashDirection);
+	void StopDash();
+	void ResetDashCooldown();
+	void SetDashHidden(bool bShouldHide);
+	void EnterGhostMode();
+	void ExitGhostMode();
+	void PlayDashFX(const FVector& Location, bool bStart);
 
 	UFUNCTION()
-	void OnRep_TeleportHidden();
+	void OnRep_DashHidden();
 
 	UFUNCTION(Server, Reliable)
-	void ServerTeleport(FVector_NetQuantize TargetLocation);
-
-	UFUNCTION(Client, Reliable)
-	void ClientTeleportReappear(FVector_NetQuantize Location);
+	void ServerDash(FVector_NetQuantizeNormal DashDirection);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastTeleportFX(FVector_NetQuantize Location, bool bVanish);
+	void MulticastDashFX(FVector_NetQuantize Location, bool bStart);
 
 	// ===========================================
 	// Wizard Chaos Bolt
@@ -248,6 +251,9 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Controlled Chaos Blast")
 	float ControlledChaosBlastEndDistance = 600.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Controlled Chaos Blast")
+	float BurnSpellDamagePercentage = 0.2f;
 
 	void ControlledChaosBlastPressed();
 
@@ -397,7 +403,7 @@ private:
 	TObjectPtr<UInputAction> IA_Look;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
-	TObjectPtr<UInputAction> IA_Teleport;
+	TObjectPtr<UInputAction> IA_Dash;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> IA_BasicAttack;

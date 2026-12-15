@@ -10,6 +10,7 @@
 #include "Heros/InteractableActor.h"
 #include "Heros/WizardChaosBolt.h"
 #include "Data/GameplayTags.h"
+#include "Data/CollisionChannels.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
 #include "Interfaces/EnemyInterface.h"
 #include "Enemies/EnemyAIController.h"
@@ -167,7 +168,7 @@ void AWizardCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(IA_Interact, ETriggerEvent::Started, this, &AWizardCharacter::InteractWithObject);
 		
 		//Ability Implementation
-		EnhancedInputComponent->BindAction(IA_Teleport, ETriggerEvent::Started, this, &AWizardCharacter::TeleportPressed);
+		EnhancedInputComponent->BindAction(IA_Dash, ETriggerEvent::Started, this, &AWizardCharacter::DashPressed);
 		EnhancedInputComponent->BindAction(IA_BasicAttack, ETriggerEvent::Started, this, &AWizardCharacter::BasicAttackPressed);
 		EnhancedInputComponent->BindAction(IA_ControlledChaos, ETriggerEvent::Started, this, &AWizardCharacter::ControlledChaosBlastPressed);
 	}
@@ -222,7 +223,7 @@ void AWizardCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AWizardCharacter, CurrentHealth);
-	DOREPLIFETIME_CONDITION(AWizardCharacter, bTeleportHidden, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(AWizardCharacter, bDashHidden, COND_SkipOwner);
 }
 
 void AWizardCharacter::Move(const FInputActionValue& val)
@@ -321,175 +322,146 @@ void AWizardCharacter::ResetJumpCooldown()
 
 //END JUMP
 
-//START Teleport
-void AWizardCharacter::TeleportPressed()
+//START DASH
+void AWizardCharacter::DashPressed()
 {
-	if(!bCanTeleport || bIsTeleporting || !followCamera)
+	if(!bCanDash || bIsDashing || !followCamera)
 	{
 		return;
 	}
 
-	const FVector AimTarget = GetTeleportAimTarget();
+	//aim anywhere the camera looks, up and down included
+	const FVector DashDirection = followCamera->GetForwardVector().GetSafeNormal();
 
-	bCanTeleport = false;
-	bIsTeleporting = true;
-	GetWorldTimerManager().SetTimer(TeleportCooldownTimerHandle, this, &AWizardCharacter::ResetTeleportCooldown, TeleportCooldownTime, false);
+	bCanDash = false;
+	GetWorldTimerManager().SetTimer(DashCooldownTimerHandle, this, &AWizardCharacter::ResetDashCooldown, DashCooldownTime, false);
 
-	//vanish right away on our own screen, the server handles everyone else
+	//dash right away on our own screen, the server runs the same dash
+	StartDash(DashDirection);
+
 	if(!HasAuthority())
 	{
-		SetTeleportHidden(true);
-		PlayTeleportFX(GetActorLocation(), true);
+		ServerDash(DashDirection);
 	}
-
-	ServerTeleport(AimTarget);
 }
 
-void AWizardCharacter::ResetTeleportCooldown()
+void AWizardCharacter::ServerDash_Implementation(FVector_NetQuantizeNormal DashDirection)
 {
-	bCanTeleport = true;
-}
-
-//where the crosshair (screen center) is pointing, within teleport range
-FVector AWizardCharacter::GetTeleportAimTarget() const
-{
-	const FVector CameraLocation = followCamera->GetComponentLocation();
-	const FVector AimDirection = followCamera->GetForwardVector();
-
-	//start level with the wizard so nothing between the camera and us gets picked
-	const float DistanceToWizard = FVector::DotProduct(GetActorLocation() - CameraLocation, AimDirection);
-	const FVector TraceStart = CameraLocation + AimDirection * FMath::Max(DistanceToWizard, 0.0f);
-	const FVector TraceEnd = TraceStart + AimDirection * TeleportDistance;
-
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(WizardTeleportAim), false, this);
-	FHitResult Hit;
-	if(!GetWorld()->LineTraceSingleByChannel(Hit, TraceStart, TraceEnd, ECC_Visibility, Params))
-	{
-		return TraceEnd;
-	}
-
-	//stand on floors, step back off walls
-	const UCapsuleComponent* Capsule = GetCapsuleComponent();
-	const bool bHitFloor = Hit.ImpactNormal.Z >= GetCharacterMovement()->GetWalkableFloorZ();
-	const float Offset = bHitFloor ? Capsule->GetScaledCapsuleHalfHeight() : Capsule->GetScaledCapsuleRadius();
-
-	return Hit.ImpactPoint + Hit.ImpactNormal * Offset;
-}
-
-void AWizardCharacter::ServerTeleport_Implementation(FVector_NetQuantize TargetLocation)
-{
-	//small grace so client/server timer drift doesn't eat a teleport
+	//small grace so client/server timer drift doesn't eat a dash
 	const float Now = GetWorld()->GetTimeSeconds();
-	if(bTeleportHidden || Now - LastServerTeleportTime < TeleportCooldownTime - 0.25f)
+	if(bIsDashing || Now - LastServerDashTime < DashCooldownTime - 0.25f)
 	{
-		if(!bTeleportHidden)
-		{
-			ClientTeleportReappear(GetActorLocation());
-		}
 		return;
 	}
 
-	LastServerTeleportTime = Now;
-	//client picks the spot, server keeps it in range
-	const FVector ToTarget = FVector(TargetLocation) - GetActorLocation();
-	TeleportTargetLocation = GetActorLocation() + ToTarget.GetClampedToMaxSize(TeleportDistance);
-	bTeleportStartedOnGround = GetCharacterMovement()->IsMovingOnGround();
-
-	bTeleportHidden = true;
-	SetTeleportHidden(true);
-	MulticastTeleportFX(GetActorLocation(), true);
-
-	GetWorldTimerManager().SetTimer(TeleportHiddenTimerHandle, this, &AWizardCharacter::FinishTeleport, FMath::Max(TeleportHiddenDuration, 0.01f), false);
+	StartDash(FVector(DashDirection).GetSafeNormal());
 }
 
-void AWizardCharacter::FinishTeleport()
+void AWizardCharacter::StartDash(const FVector& DashDirection)
 {
-	const FVector Destination = FindTeleportDestination(GetActorLocation(), TeleportTargetLocation);
+	bIsDashing = true;
 
-	bTeleportHidden = false;
-	SetTeleportHidden(false);
+	const FVector StartLocation = GetActorLocation();
 
-	//TeleportTo nudges us out of anything we'd overlap, and stays put if there's no room
-	TeleportTo(Destination, GetActorRotation());
-
-	const FVector ReappearLocation = GetActorLocation();
-	ClientTeleportReappear(ReappearLocation);
-	MulticastTeleportFX(ReappearLocation, false);
-
-	bTeleportStartedOnGround = false;
-	bIsTeleporting = false;
-}
-
-FVector AWizardCharacter::FindTeleportDestination(const FVector& Start, const FVector& Target) const
-{
-	const UCapsuleComponent* Capsule = GetCapsuleComponent();
-	const UCharacterMovementComponent* Movement = GetCharacterMovement();
-	const FCollisionShape CapsuleShape = FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
-
-	//walls and props stop us, enemies and players don't
-	FCollisionObjectQueryParams ObjectParams;
-	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
-	ObjectParams.AddObjectTypesToQuery(ECC_WorldDynamic);
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(WizardTeleport), false, this);
-
-	//lift by step height on the ground so small bumps and slopes don't stop us
-	const FVector Lift = FVector::UpVector * (bTeleportStartedOnGround ? Movement->MaxStepHeight : 0.0f);
-	const FVector SweepStart = Start + Lift;
-	const FVector SweepEnd = Target + Lift;
-	const FVector Direction = (SweepEnd - SweepStart).GetSafeNormal();
-
-	FVector Destination = SweepEnd;
-	FHitResult Hit;
-	if(GetWorld()->SweepSingleByObjectType(Hit, SweepStart, SweepEnd, FQuat::Identity, ObjectParams, CapsuleShape, Params))
-	{
-		if(Hit.bStartPenetrating)
-		{
-			return Start;
-		}
-		Destination = SweepStart + Direction * FMath::Max(Hit.Distance - 5.0f, 0.0f);
-	}
-
-	//put us on the floor if it's just below, otherwise we fall from where we reappear
-	FHitResult FloorHit;
-	const FVector FloorEnd = Destination - FVector::UpVector * (Movement->MaxStepHeight * 2.0f);
-	if(GetWorld()->SweepSingleByObjectType(FloorHit, Destination, FloorEnd, FQuat::Identity, ObjectParams, CapsuleShape, Params)
-		&& !FloorHit.bStartPenetrating && Movement->IsWalkable(FloorHit))
-	{
-		Destination = FloorHit.Location + FVector::UpVector * 2.0f;
-	}
-
-	return Destination;
-}
-
-void AWizardCharacter::ClientTeleportReappear_Implementation(FVector_NetQuantize Location)
-{
-	//listen server host already did all of this in FinishTeleport
 	if(HasAuthority())
 	{
-		return;
+		LastServerDashTime = GetWorld()->GetTimeSeconds();
+		bDashInvincible = true;
+		bDashHidden = true;
+		MulticastDashFX(StartLocation, true);
+	}
+	else
+	{
+		PlayDashFX(StartLocation, true);
 	}
 
-	SetTeleportHidden(false);
-	TeleportTo(Location, GetActorRotation(), false, true);
-	PlayTeleportFX(Location, false);
-	bIsTeleporting = false;
+	SetDashHidden(true);
+	EnterGhostMode();
+
+	SetActorRotation(FRotator(0.0f, DashDirection.Rotation().Yaw, 0.0f));
+
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	Movement->SetMovementMode(MOVE_Flying);
+	Movement->Velocity = DashDirection * DashStrength;
+
+	GetWorldTimerManager().SetTimer(DashDurationTimerHandle, this, &AWizardCharacter::StopDash, DashDuration, false);
 }
 
-void AWizardCharacter::OnRep_TeleportHidden()
+void AWizardCharacter::StopDash()
 {
-	SetTeleportHidden(bTeleportHidden);
+	GetWorldTimerManager().ClearTimer(DashDurationTimerHandle);
+
+	ExitGhostMode();
+	SetDashHidden(false);
+
+	//falling lands right away if we're already on the floor
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	Movement->SetMovementMode(MOVE_Falling);
+	Movement->Velocity = FVector::ZeroVector;
+
+	bIsDashing = false;
+
+	const FVector EndLocation = GetActorLocation();
+
+	if(HasAuthority())
+	{
+		bDashInvincible = false;
+		bDashHidden = false;
+		MulticastDashFX(EndLocation, false);
+	}
+	else
+	{
+		PlayDashFX(EndLocation, false);
+	}
 }
 
-void AWizardCharacter::SetTeleportHidden(bool bShouldHide)
+void AWizardCharacter::ResetDashCooldown()
+{
+	bCanDash = true;
+}
+
+//pass through enemies, players and projectiles
+void AWizardCharacter::EnterGhostMode()
+{
+	if(UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		PreviousPawnCollisionResponse = Capsule->GetCollisionResponseToChannel(ECC_Pawn);
+		PreviousProjectileCollisionResponse = Capsule->GetCollisionResponseToChannel(ECC_Projectile);
+
+		Capsule->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Capsule->SetCollisionResponseToChannel(ECC_Projectile, ECR_Ignore);
+	}
+}
+
+void AWizardCharacter::ExitGhostMode()
+{
+	if(UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionResponseToChannel(ECC_Pawn, PreviousPawnCollisionResponse);
+		Capsule->SetCollisionResponseToChannel(ECC_Projectile, PreviousProjectileCollisionResponse);
+	}
+}
+
+void AWizardCharacter::OnRep_DashHidden()
+{
+	SetDashHidden(bDashHidden);
+}
+
+void AWizardCharacter::SetDashHidden(bool bShouldHide)
 {
 	if(bShouldHide)
 	{
+		//already hidden, don't lose the list of what to show again
+		if(!DashHiddenComponents.IsEmpty())
+		{
+			return;
+		}
+
 		//hide the mesh, attached effects and anything attached to us
 		TArray<AActor*> ActorsToHide;
 		GetAttachedActors(ActorsToHide, true, true);
 		ActorsToHide.Add(this);
 
-		TeleportHiddenComponents.Reset();
 		for(AActor* Actor : ActorsToHide)
 		{
 			TInlineComponentArray<UPrimitiveComponent*> Primitives(Actor);
@@ -498,42 +470,25 @@ void AWizardCharacter::SetTeleportHidden(bool bShouldHide)
 				if(Primitive && Primitive->GetVisibleFlag())
 				{
 					Primitive->SetVisibility(false);
-					TeleportHiddenComponents.Add(Primitive);
+					DashHiddenComponents.Add(Primitive);
 				}
 			}
 		}
 	}
 	else
 	{
-		for(const TWeakObjectPtr<USceneComponent>& Component : TeleportHiddenComponents)
+		for(const TWeakObjectPtr<USceneComponent>& Component : DashHiddenComponents)
 		{
 			if(Component.IsValid())
 			{
 				Component->SetVisibility(true);
 			}
 		}
-		TeleportHiddenComponents.Reset();
-	}
-
-	//can't be hit or bumped while gone
-	SetActorEnableCollision(!bShouldHide);
-
-	if(HasAuthority() || IsLocallyControlled())
-	{
-		UCharacterMovementComponent* Movement = GetCharacterMovement();
-		if(bShouldHide)
-		{
-			Movement->StopMovementImmediately();
-			Movement->DisableMovement();
-		}
-		else
-		{
-			Movement->SetMovementMode(MOVE_Falling);
-		}
+		DashHiddenComponents.Reset();
 	}
 }
 
-void AWizardCharacter::MulticastTeleportFX_Implementation(FVector_NetQuantize Location, bool bVanish)
+void AWizardCharacter::MulticastDashFX_Implementation(FVector_NetQuantize Location, bool bStart)
 {
 	//owning client already played its own
 	if(IsLocallyControlled() && !HasAuthority())
@@ -541,36 +496,36 @@ void AWizardCharacter::MulticastTeleportFX_Implementation(FVector_NetQuantize Lo
 		return;
 	}
 
-	PlayTeleportFX(Location, bVanish);
+	PlayDashFX(Location, bStart);
 }
 
-void AWizardCharacter::PlayTeleportFX(const FVector& Location, bool bVanish)
+void AWizardCharacter::PlayDashFX(const FVector& Location, bool bStart)
 {
 	if(GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
 
-	if(UNiagaraSystem* VFX = bVanish ? TeleportVanishVFX : TeleportReappearVFX)
+	if(UNiagaraSystem* VFX = bStart ? DashStartVFX : DashEndVFX)
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, VFX, Location, GetActorRotation());
 	}
 
-	if(USoundBase* Sound = bVanish ? TeleportVanishSound : TeleportReappearSound)
+	if(USoundBase* Sound = bStart ? DashStartSound : DashEndSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, Sound, Location);
 	}
 
-	if(bVanish)
+	if(bStart)
 	{
-		OnTeleportVanish(Location);
+		OnDashStart(Location);
 	}
 	else
 	{
-		OnTeleportReappear(Location);
+		OnDashEnd(Location);
 	}
 }
-//END Teleport
+//END DASH
 
 // START INTERACTION
 void AWizardCharacter::InteractWithObject(const FInputActionValue& val)
@@ -663,6 +618,12 @@ void AWizardCharacter::OnRep_CurrentHealth()
 float AWizardCharacter::TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	if(!HasAuthority())
+	{
+		return 0.0f;
+	}
+
+	//invincible while dashing
+	if(bDashInvincible)
 	{
 		return 0.0f;
 	}
@@ -1385,7 +1346,7 @@ void AWizardCharacter::TickBurn(TWeakObjectPtr<AActor> EnemyActor)
 
 	BurnData->TicksRemaining--;
 
-	DamageAmount = BurnDamagePerStack * BurnData->Stacks + (SpellPower * DamageCoefficient);
+	DamageAmount = BurnDamagePerStack * BurnData->Stacks + ((SpellPower * BurnSpellDamagePercentage) * DamageCoefficient);
 	DealDamage(EnemyActor.Get(), DamageAmount, GameplayTags::Combat::DamageTypes::Fire);
 }
 
