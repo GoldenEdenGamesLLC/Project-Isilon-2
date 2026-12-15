@@ -954,6 +954,25 @@ void ABarbarianCharacter::ChainsOfRageAxeLanded(const FVector& ImpactPoint)
 	PostImpactChainsOfRage(ImpactPoint);
 }
 
+void ABarbarianCharacter::ChainsOfRageAxeHitEnemy(AActor* EnemyActor)
+{
+	if(!HasAuthority() || !IsValid(EnemyActor))
+	{
+		return;
+	}
+
+	float AttackPower = 0.0f;
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Axe hit %s"), *EnemyActor->GetName());
+
+	const float DamageAmount = ChainsOfRageAxeDamage + (AttackPower * DamageCoefficient);
+	DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
+}
+
 void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
 {
 	if(!HasAuthority())
@@ -1179,6 +1198,9 @@ void ABarbarianCharacter::ChainsOfRageSlam()
 		return;
 	}
 
+	//the overlap returns one result per component (capsule, mesh, ...), so an enemy can show up more than once
+	TSet<AActor*> SlammedEnemies;
+
 	for(const FOverlapResult& OverlapHits : OverlapResults)
 	{
 		AActor* HitActor = OverlapHits.GetActor();
@@ -1204,7 +1226,13 @@ void ABarbarianCharacter::ChainsOfRageSlam()
 			continue;
 		}
 
-		//damage
+		//adds enemies to a list and does damage once per enemy
+		if(SlammedEnemies.Contains(EnemyActor))
+		{
+			continue;
+		}
+		SlammedEnemies.Add(EnemyActor);
+
 		float DamageAmount = 0.0f;
 		float SpellPower = 0.0f;
 		float AttackPower = 0.0f;

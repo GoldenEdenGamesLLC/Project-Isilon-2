@@ -52,6 +52,8 @@ public:
 
 	// Server only. The thrown Chains of Rage axe hit land, chain enemies around it
 	void ChainsOfRageAxeLanded(const FVector& ImpactPoint);
+	// Server only. The thrown axe flew through an enemy
+	void ChainsOfRageAxeHitEnemy(AActor* EnemyActor);
 
 protected:
 	virtual void BeginPlay() override;
@@ -211,6 +213,10 @@ private:
 	TObjectPtr<ABarbarianChainsOfRageAxe> ChainsOfRageAxe;
 
 	void SpawnChainsOfRageAxe();
+
+	// damage to each enemy the axe flies through
+	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability|Axe")
+	float ChainsOfRageAxeDamage = 25.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability")
 	float ChainsOfRageCooldownTime = 3.0f; //maybe lower time

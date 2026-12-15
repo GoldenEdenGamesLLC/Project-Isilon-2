@@ -4,6 +4,8 @@
 #include "Heros/BarbarianChainsOfRageAxe.h"
 
 #include "Heros/BarbarianCharacter.h"
+#include "Interfaces/EnemyInterface.h"
+#include "Data/CollisionChannels.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -23,13 +25,17 @@ ABarbarianChainsOfRageAxe::ABarbarianChainsOfRageAxe()
 
 	CollisionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CollisionSphere"));
 	CollisionSphere->InitSphereRadius(20.0f);
-	CollisionSphere->SetCollisionObjectType(ECC_WorldDynamic);
+	//ignores ECC_Projectile, so it flies straight through other projectiles
+	CollisionSphere->SetCollisionObjectType(ECC_Projectile);
 	CollisionSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 
 	CollisionSphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 	
 	//only land stops the axe, it flies through enemies
 	CollisionSphere->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+	//enemies get cut on the way through without stopping the axe
+	CollisionSphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	CollisionSphere->SetGenerateOverlapEvents(true);
 	CollisionSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CollisionSphere->SetCanEverAffectNavigation(false);
 	CollisionSphere->CanCharacterStepUpOn = ECB_No;
@@ -57,6 +63,7 @@ void ABarbarianChainsOfRageAxe::BeginPlay()
 	Super::BeginPlay();
 
 	CollisionSphere->OnComponentHit.AddDynamic(this, &ABarbarianChainsOfRageAxe::OnAxeHit);
+	CollisionSphere->OnComponentBeginOverlap.AddDynamic(this, &ABarbarianChainsOfRageAxe::OnAxeOverlap);
 }
 
 void ABarbarianChainsOfRageAxe::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -75,6 +82,9 @@ void ABarbarianChainsOfRageAxe::ThrowAxe(const FVector& Start, const FVector& Di
 
 	//never hit the Barbarian throwing it
 	CollisionSphere->IgnoreActorWhenMoving(GetOwner(), true);
+
+	//fresh throw, every enemy can be hit again
+	DamagedEnemies.Reset();
 
 	Launch.bActive = true;
 	Launch.bLanded = false;
@@ -198,4 +208,47 @@ void ABarbarianChainsOfRageAxe::OnAxeHit(UPrimitiveComponent* HitComponent, AAct
 	}
 
 	Land(Hit.ImpactPoint);
+}
+
+void ABarbarianChainsOfRageAxe::OnAxeOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	if(!HasAuthority())
+	{
+		return;
+	}
+
+	//only while flying, a landed axe doesn't keep cutting
+	if(!Launch.bActive || Launch.bLanded)
+	{
+		return;
+	}
+
+	if(!IsValid(OtherActor) || OtherActor == GetOwner())
+	{
+		return;
+	}
+
+	if(!OtherActor->Implements<UEnemyInterface>() || !IEnemyInterface::Execute_IsEnemyActive(OtherActor))
+	{
+		return;
+	}
+
+	AActor* EnemyActor = IEnemyInterface::Execute_GetEnemyActor(OtherActor);
+	if(!IsValid(EnemyActor))
+	{
+		return;
+	}
+
+	//capsule and mesh can both overlap, only damage each enemy once per throw
+	if(DamagedEnemies.Contains(EnemyActor))
+	{
+		return;
+	}
+
+	DamagedEnemies.Add(EnemyActor);
+
+	if(ABarbarianCharacter* Barbarian = Cast<ABarbarianCharacter>(GetOwner()))
+	{
+		Barbarian->ChainsOfRageAxeHitEnemy(EnemyActor);
+	}
 }

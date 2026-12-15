@@ -4,6 +4,7 @@
 #include "Heros/WizardChaosBolt.h"
 
 #include "Heros/WizardCharacter.h"
+#include "Data/CollisionChannels.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -21,7 +22,8 @@ AWizardChaosBolt::AWizardChaosBolt()
 
 	CollisionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CollisionSphere"));
 	CollisionSphere->InitSphereRadius(10.0f);
-	CollisionSphere->SetCollisionObjectType(ECC_WorldDynamic);
+	//ignores ECC_Projectile, so it flies straight through other projectiles
+	CollisionSphere->SetCollisionObjectType(ECC_Projectile);
 	CollisionSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 
 	CollisionSphere->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);

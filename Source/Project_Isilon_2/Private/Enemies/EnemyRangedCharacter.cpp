@@ -3,6 +3,7 @@
 
 #include "Enemies/EnemyRangedCharacter.h"
 #include "Enemies/EnemyRangedAIController.h"
+#include "Enemies/EnemyRangedProjectile.h"
 #include "Data/EnemySpawner.h"
 #include "Data/EnemyAIStats.h"
 #include "Data/GameplayTags.h"
@@ -46,12 +47,37 @@ AEnemyRangedCharacter::AEnemyRangedCharacter()
 
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	GetCapsuleComponent()->SetCollisionProfileName(TEXT("Pawn"));
+
+	//plain projectile until the Blueprint child is plugged in
+	ProjectileClass = AEnemyRangedProjectile::StaticClass();
 }
 
 // Called when the game starts or when spawned
 void AEnemyRangedCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if(HasAuthority())
+	{
+		FillProjectilePool();
+	}
+}
+
+void AEnemyRangedCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if(HasAuthority())
+	{
+		for(AEnemyRangedProjectile* Projectile : ProjectilePool)
+		{
+			if(IsValid(Projectile))
+			{
+				Projectile->Destroy();
+			}
+		}
+		ProjectilePool.Empty();
+	}
+
+	Super::EndPlay(EndPlayReason);
 }
 
 // Called every frame
@@ -292,12 +318,79 @@ void AEnemyRangedCharacter::PerformCast(AActor* Target)
 		return;
 	}
 
-	const FVector Start = GetActorLocation() + FVector(0.0f, 0.0f, 50.0f);
-	const FVector End = Target->GetActorLocation() + FVector(0.0f, 0.0f, 50.0f);
+	const FVector CastOrigin = GetActorLocation() + FVector(0.0f, 0.0f, 50.0f);
+	const FVector AimPoint = Target->GetActorLocation() + FVector(0.0f, 0.0f, 50.0f);
+	const FVector AttackDirection = (AimPoint - CastOrigin).GetSafeNormal();
 
-	//UE_LOG(LogTemp, Warning, TEXT("[RANGED ENEMY ATTACK] %s attacked %s for %.1f damage."), *GetName(), *Target->GetName(), Damage);
-	UGameplayStatics::ApplyDamage(Target, Damage, GetController(), this, UDamageType::StaticClass());
-	MulticastAttackVFX(Start, End, true);
+	AEnemyRangedProjectile* Projectile = GetPooledProjectile();
+	if(!Projectile)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[RANGED ENEMY ATTACK] %s has no projectile class."), *GetName());
+		return;
+	}
+
+	//fires where the target is now, a moving player can dodge it
+	const FVector Start = CastOrigin + (AttackDirection * ProjectileStartDistance);
+	Projectile->LaunchProjectile(Start, AttackDirection, ProjectileMaxRange);
+}
+
+void AEnemyRangedCharacter::ProjectileHit(AActor* HitActor)
+{
+	if(!HasAuthority() || !IsValid(HitActor))
+	{
+		return;
+	}
+
+	//UE_LOG(LogTemp, Warning, TEXT("[RANGED ENEMY ATTACK] %s hit %s for %.1f damage."), *GetName(), *HitActor->GetName(), Damage);
+	UGameplayStatics::ApplyDamage(HitActor, Damage, GetController(), this, UDamageType::StaticClass());
+}
+
+void AEnemyRangedCharacter::FillProjectilePool()
+{
+	if(!ProjectileClass)
+	{
+		return;
+	}
+
+	for(int32 Index = 0; Index < ProjectilePoolSize; Index++)
+	{
+		SpawnPooledProjectile();
+	}
+}
+
+AEnemyRangedProjectile* AEnemyRangedCharacter::GetPooledProjectile()
+{
+	for(AEnemyRangedProjectile* Projectile : ProjectilePool)
+	{
+		if(IsValid(Projectile) && !Projectile->IsInUse())
+		{
+			return Projectile;
+		}
+	}
+
+	//all of them are flying, grow the pool
+	return SpawnPooledProjectile();
+}
+
+AEnemyRangedProjectile* AEnemyRangedCharacter::SpawnPooledProjectile()
+{
+	if(!ProjectileClass)
+	{
+		return nullptr;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AEnemyRangedProjectile* Projectile = GetWorld()->SpawnActor<AEnemyRangedProjectile>(ProjectileClass, GetActorLocation(), FRotator::ZeroRotator, SpawnParams);
+	if(Projectile)
+	{
+		ProjectilePool.Add(Projectile);
+	}
+
+	return Projectile;
 }
 
 void AEnemyRangedCharacter::DrawCastTelegraph()
@@ -356,14 +449,6 @@ void AEnemyRangedCharacter::MulticastStopCastTelegraphVFX_Implementation()
 	GetWorldTimerManager().ClearTimer(TelegraphTimerHandle);
 
 	TelegraphTarget.Reset();
-}
-
-void AEnemyRangedCharacter::MulticastAttackVFX_Implementation(FVector Start, FVector End, bool bHit)
-{
-	const FColor LineColor = bHit ? FColor::Red : FColor::Green;
-	DrawDebugLine(GetWorld(), Start, End, LineColor, false, 0.15f, 0, 8.0f);
-
-	DrawDebugSphere(GetWorld(), End, 20.0f, 12, LineColor, false, 0.15f, 0, 3.0f);
 }
 
 void AEnemyRangedCharacter::ResetCastCooldown()

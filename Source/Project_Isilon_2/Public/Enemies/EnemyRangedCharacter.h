@@ -10,6 +10,7 @@
 class AController;
 class AEnemySpawner;
 class UEnemyAIStats;
+class AEnemyRangedProjectile;
 
 UCLASS()
 class PROJECT_ISILON_2_API AEnemyRangedCharacter : public AEnemyCharacterBase, public IEnemyInterface
@@ -23,6 +24,7 @@ public:
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	virtual void PossessedBy(AController* NewController) override;
 	
@@ -69,9 +71,6 @@ protected:
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastStopCastTelegraphVFX();
 
-	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastAttackVFX(FVector Start, FVector End, bool bHit);
-
 	void DrawCastTelegraph();
 
 	// ===========================================
@@ -85,7 +84,7 @@ protected:
 	TWeakObjectPtr<AActor> TelegraphTarget;
 
 	UPROPERTY(EditDefaultsOnly, Category="Combat", meta = (ClampMin = "0.0"))
-	float CastEnterDistance = 500.0f;
+	float CastEnterDistance = 400.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Combat", meta = (ClampMin = "0.0"))
 	float CastExitDistance = 650.0f;
@@ -94,7 +93,7 @@ protected:
 	float CastingCooldown = 1.5f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Combat")
-	float CastingTime = 2.0f;
+	float CastingTime = 1.0f;
 
 	float CastStartTime = 0.0f;
 
@@ -107,6 +106,32 @@ protected:
 
 	void ResetCastCooldown();
 	void CancelCast();
+
+	// ===========================================
+	// Projectile
+	// ===========================================
+
+	// swap in the Blueprint child that has the projectile mesh
+	UPROPERTY(EditDefaultsOnly, Category="Combat|Projectile")
+	TSubclassOf<AEnemyRangedProjectile> ProjectileClass;
+
+	UPROPERTY(EditDefaultsOnly, Category="Combat|Projectile", meta = (ClampMin = "1"))
+	int32 ProjectilePoolSize = 3;
+
+	// how far a projectile flies before going back to the pool
+	UPROPERTY(EditDefaultsOnly, Category="Combat|Projectile", meta = (ClampMin = "0.0"))
+	float ProjectileMaxRange = 1500.0f;
+
+	// how far in front of the enemy the projectile leaves from
+	UPROPERTY(EditDefaultsOnly, Category="Combat|Projectile")
+	float ProjectileStartDistance = 60.0f;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AEnemyRangedProjectile>> ProjectilePool;
+
+	void FillProjectilePool();
+	AEnemyRangedProjectile* GetPooledProjectile();
+	AEnemyRangedProjectile* SpawnPooledProjectile();
 
 	UPROPERTY(ReplicatedUsing = OnRep_PoolActive)
 	bool bPoolActive = false;
@@ -130,6 +155,9 @@ public:
 	
 	void TryCast(AActor* Target);
 	void ResetBasicCast();
+
+	// Server only. One of this enemy's projectiles hit a hero
+	void ProjectileHit(AActor* HitActor);
 	
 	float GetCastEnterDistance() const
 	{
