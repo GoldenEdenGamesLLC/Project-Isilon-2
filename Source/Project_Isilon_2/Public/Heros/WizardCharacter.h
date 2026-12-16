@@ -603,8 +603,6 @@ private:
 	UPROPERTY(VisibleAnywhere, Category=Camera)
 	class UCameraComponent* followCamera;
 
-	UPROPERTY()
-
 	// ===========================================
 	// Crosshairs
 	// ===========================================
