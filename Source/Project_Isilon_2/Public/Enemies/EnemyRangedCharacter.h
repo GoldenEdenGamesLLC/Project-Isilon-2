@@ -29,13 +29,17 @@ protected:
 	virtual void PossessedBy(AController* NewController) override;
 	
 	UPROPERTY(EditDefaultsOnly, Category="Health")
-	float RangedEnemyBaseHealth = 65.0f;
+	float RangedEnemyBaseHealth = 45.0f;
 	
 	UPROPERTY(ReplicatedUsing = OnRep_RangedEnemyCurrentHealth, VisibleAnywhere, BlueprintReadOnly, Category="Health")
-	float RangedEnemyCurrentHealth = 65.0f;
+	float RangedEnemyCurrentHealth = 45.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
 	float BaseDamage = 8.0f;
+
+	// fly speed before EnemySpeedCoefficient
+	UPROPERTY(EditDefaultsOnly, Category="Stats")
+	float BaseFlySpeed = 200.0f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_MaxHealth, VisibleAnywhere, BlueprintReadOnly, Category="Stats")
 	float MaxHealth;

@@ -19,7 +19,7 @@ Barbarian
 5. Health Bar
 6. Show Cooldowns
 7. Implement fall damage
-8. Chains of Rage doing damage 3x???
+8. DONE Chains of Rage doing damage 3x???
 	
 Wizard
 1. DONE Change interaction to be plugged into each character.
@@ -31,11 +31,11 @@ Wizard
 7. Show Cooldowns
 8. Implement fall damage
 9. DONE Implement Chaos Bolt 
-10. Implement Blink
+10. DONE Implement Blink
 11. Implement Meteor Smash
-12. When teleporting, make character go invisible and follow character.
+12. DONE When teleporting, make character go invisible and follow character.
 13. DONE Motion stops on Wizard when AA.
-14. Burn is still a ton of damage?
+14. DONE Burn is still a ton of damage?
 
 Ranger
 1. DONE Implement basics - Move, Look, Jump, Interact

@@ -250,7 +250,7 @@ private:
 	float ControlledChaosBlastCooldown = 8.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Controlled Chaos Blast")
-	float ControlledChaosBlastEndDistance = 600.0f;
+	float ControlledChaosBlastEndDistance = 1000.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Controlled Chaos Blast")
 	float BurnSpellDamagePercentage = 0.2f;
@@ -260,10 +260,11 @@ private:
 	void SelectingElement();
 
 	//UFUNCTION(Server, Reliable)
-	void ConeExplosion();
+	void ConeExplosion(const FVector& AimDirection);
 
+	// client sends where the camera is aiming, the cone fires that way
 	UFUNCTION(Server, Reliable)
-	void ServerPerformControlledChaosBlast();
+	void ServerPerformControlledChaosBlast(FVector_NetQuantizeNormal AimDirection);
 
 	void ResetControlledChaosBlastCompleted();
 
@@ -272,7 +273,7 @@ private:
 	// ===========================================
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion")
-	float ConeExplosionDamage = 15.0f;
+	float ConeExplosionDamage = 35.0f;
 
 	// circle around the wizard where the cone starts, hits enemies hugging you
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion")
