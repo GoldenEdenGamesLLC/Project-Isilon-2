@@ -1682,21 +1682,33 @@ void AWizardCharacter::MeteorImpact(FVector ImpactLocation, TWeakObjectPtr<AActo
 		return;
 	}
 
-	//each meteor is locked onto its enemy, so it always hits them even if they moved while it was falling
-	if(AActor* EnemyActor = Target.Get())
-	{
-		float SpellPower = 0.0f;
-		if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
-		{
-			SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
-		}
+	//everyone caught in the blast, the set keeps it to one hit per enemy
+	TSet<AActor*> HitEnemies;
+	GetEnemiesInRadius(ImpactLocation, MeteorImpactRadius, HitEnemies);
 
-		const float DamageAmount = MeteorDamage + ((SpellPower * MeteorDamageModifier) * DamageCoefficient);
+	//the meteor is locked onto its enemy, so it always hits them even if they moved out of the blast while it was falling
+	if(AActor* TargetActor = Target.Get())
+	{
+		if(TargetActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(TargetActor))
+		{
+			HitEnemies.Add(TargetActor);
+		}
+	}
+
+	float SpellPower = 0.0f;
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+	}
+
+	const float DamageAmount = MeteorDamage + ((SpellPower * MeteorDamageModifier) * DamageCoefficient);
+
+	for(AActor* EnemyActor : HitEnemies)
+	{
+		DealDamage(EnemyActor, DamageAmount, DamageType);
 
 		UE_LOG(LogTemp, Warning, TEXT("[WIZARD METEOR SHOWER] %s meteor hit %s"), *DamageType.ToString(), *EnemyActor->GetName());
-		
-		DealDamage(EnemyActor, DamageAmount, DamageType);
-		
+
 		if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
 		{
 			//no stacks for Celestial, it hits a second time like Celestial Cone Explosion

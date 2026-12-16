@@ -32,7 +32,7 @@ Wizard
 8. Implement fall damage
 9. DONE Implement Chaos Bolt 
 10. DONE Implement Blink
-11. Implement Meteor Smash
+11. DONE Implement Meteor Smash
 12. DONE When teleporting, make character go invisible and follow character.
 13. DONE Motion stops on Wizard when AA.
 14. DONE Burn is still a ton of damage?

@@ -430,7 +430,7 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "1"))
 	float MeteorDamageModifier = 2.0f;
 
-	// size of the impact FX sphere, damage only goes to the meteor's target
+	// blast around each impact, every enemy inside takes the hit (the meteor's own target always does)
 	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
 	float MeteorImpactRadius = 250.0f;
 

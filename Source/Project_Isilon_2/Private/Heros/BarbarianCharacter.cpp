@@ -1132,6 +1132,7 @@ void ABarbarianCharacter::ChainsOfRageReactivation()
 	GetWorldTimerManager().SetTimer(ChainsOfRageLeapTimerHandle, this, &ABarbarianCharacter::UpdateChainsOfRageLeap, ChainsOfRageLeapUpdateRate, true);
 }
 
+//Chains Leap
 void ABarbarianCharacter::UpdateChainsOfRageLeap()
 {
 	if(!HasAuthority())
