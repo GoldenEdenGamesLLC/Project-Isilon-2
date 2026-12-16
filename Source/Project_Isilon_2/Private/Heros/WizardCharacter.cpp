@@ -9,6 +9,7 @@
 #include "Camera/CameraComponent.h"
 #include "Heros/InteractableActor.h"
 #include "Heros/WizardChaosBolt.h"
+#include "Heros/WizardMeteor.h"
 #include "Data/GameplayTags.h"
 #include "Data/CollisionChannels.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
@@ -36,6 +37,7 @@
 #include "Blueprint/UserWidget.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
 #include "Sound/SoundBase.h"
 #include "DrawDebugHelpers.h"
 #include "Math/ColorList.h"
@@ -51,11 +53,19 @@ AWizardCharacter::AWizardCharacter()
 	ElementalBasicAttackDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Frost);
 	ElementalBasicAttackDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Celestial);
 
+	MeteorDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Lightning);
+	MeteorDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Fire);
+	MeteorDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Frost);
+	MeteorDamageTypes.AddTag(GameplayTags::Combat::DamageTypes::Celestial);
+
 	//plain bolt for every element until Blueprint children are plugged in
 	LightningChaosBoltClass = AWizardChaosBolt::StaticClass();
 	FireChaosBoltClass = AWizardChaosBolt::StaticClass();
 	FrostChaosBoltClass = AWizardChaosBolt::StaticClass();
 	CelestialChaosBoltClass = AWizardChaosBolt::StaticClass();
+
+	//plain meteor until a Blueprint child is plugged in
+	MeteorClass = AWizardMeteor::StaticClass();
 
 	//spring arm
 	cameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -113,6 +123,7 @@ void AWizardCharacter::BeginPlay()
 	if(HasAuthority())
 	{
 		FillChaosBoltPool();
+		FillMeteorPool();
 	}
 }
 
@@ -131,6 +142,15 @@ void AWizardCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			}
 		}
 		ChaosBoltPool.Empty();
+
+		for(AWizardMeteor* Meteor : MeteorPool)
+		{
+			if(IsValid(Meteor))
+			{
+				Meteor->Destroy();
+			}
+		}
+		MeteorPool.Empty();
 	}
 
 	Super::EndPlay(EndPlayReason);
@@ -162,6 +182,7 @@ void AWizardCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	if (UEnhancedInputComponent* EnhancedInputComponent = CastChecked<UEnhancedInputComponent>(PlayerInputComponent))
 	{
 		EnhancedInputComponent->BindAction(IA_Move, ETriggerEvent::Triggered, this, &AWizardCharacter::Move);
+		EnhancedInputComponent->BindAction(IA_Sprint, ETriggerEvent::Triggered, this, &AWizardCharacter::Sprint);
 		EnhancedInputComponent->BindAction(IA_Look, ETriggerEvent::Triggered, this, &AWizardCharacter::Look);
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Started, this, &AWizardCharacter::JumpPressed);
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Completed, this, &AWizardCharacter::StopJumping);
@@ -171,6 +192,7 @@ void AWizardCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EnhancedInputComponent->BindAction(IA_Dash, ETriggerEvent::Started, this, &AWizardCharacter::DashPressed);
 		EnhancedInputComponent->BindAction(IA_BasicAttack, ETriggerEvent::Started, this, &AWizardCharacter::BasicAttackPressed);
 		EnhancedInputComponent->BindAction(IA_ControlledChaos, ETriggerEvent::Started, this, &AWizardCharacter::ControlledChaosBlastPressed);
+		EnhancedInputComponent->BindAction(IA_Ultimate, ETriggerEvent::Started, this, &AWizardCharacter::MeteorShowerPressed);
 	}
 }
 
@@ -1073,7 +1095,7 @@ void AWizardCharacter::ApplyConeExplosionEffect(AActor* EnemyActor, const FGamep
 {
 	if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
 	{
-		DealMultipliedDamage(EnemyActor);
+		ConeExplosionCelestialDamage(EnemyActor);
 		return;
 	}
 
@@ -1356,7 +1378,7 @@ void AWizardCharacter::TickBurn(TWeakObjectPtr<AActor> EnemyActor)
 }
 
 // Celestial - Deal Multiplied Damage
-void AWizardCharacter::DealMultipliedDamage(AActor* EnemyActor)
+void AWizardCharacter::ConeExplosionCelestialDamage(AActor* EnemyActor)
 {
 	UAbilitySystemComponent* EnemyASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(EnemyActor);
 	if(!EnemyASC)
@@ -1464,5 +1486,310 @@ void AWizardCharacter::ResetControlledChaosBlastCompleted()
 
 // End Controlled Chaos Attack
 
-//shift is teleport
-//r random meteors
+// BEGIN ULTIMATE - METEOR SHOWER
+void AWizardCharacter::MeteorShowerPressed()
+{
+	UE_LOG(LogTemp, Warning, TEXT("[METEOR SHOWER] Meteor Shower Started."));
+	if(!bCanMeteorShower)
+	{
+		return;
+	}
+
+	if(HasAuthority())
+	{
+		ServerMeteorShower_Implementation();
+	}
+	else
+	{
+		ServerMeteorShower();
+	}
+}
+
+void AWizardCharacter::ServerMeteorShower_Implementation()
+{
+	if(!bCanMeteorShower || bMeteorShowerActive)
+	{
+		return;
+	}
+
+	bCanMeteorShower = false;
+	bMeteorShowerActive = true;
+	MeteorTargetQueue.Reset();
+	MeteorShowerFallYaw = FMath::FRandRange(0.0f, 360.0f);
+
+	GetWorldTimerManager().SetTimer(MeteorShowerCooldownTimerHandle, this, &AWizardCharacter::ResetMeteorShowerCooldown, MeteorShowerCooldown, false);
+	GetWorldTimerManager().SetTimer(MeteorShowerDurationTimerHandle, this, &AWizardCharacter::EndMeteorShower, MeteorShowerDuration, false);
+
+	//first meteor right away, then one every interval
+	GetWorldTimerManager().SetTimer(MeteorShowerSpawnTimerHandle, this, &AWizardCharacter::SpawnMeteor, MeteorSpawnInterval, true, 0.0f);
+
+	MulticastMeteorShowerStateFX(true);
+}
+
+void AWizardCharacter::SpawnMeteor()
+{
+	if(!HasAuthority() || !bMeteorShowerActive)
+	{
+		return;
+	}
+
+	if(AActor* Enemy = PickNextMeteorTarget())
+	{
+		//nudge it a little so the meteors don't all land dead center
+		const FVector2D Scatter = FMath::RandPointInCircle(MeteorTargetScatter);
+		DropMeteor(Enemy->GetActorLocation() + FVector(Scatter.X, Scatter.Y, 0.0f), Enemy);
+		return;
+	}
+
+	//nobody around, keep the show going on a random spot of ground in the circle
+	FVector GroundLocation;
+	if(PickMeteorGroundSpot(GroundLocation))
+	{
+		DropMeteor(GroundLocation, nullptr);
+	}
+}
+
+AActor* AWizardCharacter::PickNextMeteorTarget()
+{
+	//the circle follows the wizard, so look around wherever we are right now
+	TSet<AActor*> NearbyEnemies;
+	GetEnemiesInRadius(GetActorLocation(), MeteorShowerRadius, NearbyEnemies);
+
+	if(NearbyEnemies.Num() == 0)
+	{
+		return nullptr;
+	}
+
+	//everyone got a turn, start a new round in a random order
+	if(MeteorTargetQueue.Num() == 0)
+	{
+		for(AActor* Enemy : NearbyEnemies)
+		{
+			MeteorTargetQueue.Add(Enemy);
+		}
+
+		for(int32 Index = MeteorTargetQueue.Num() - 1; Index > 0; Index--)
+		{
+			MeteorTargetQueue.Swap(Index, FMath::RandRange(0, Index));
+		}
+	}
+
+	//skip anyone who died or walked out of the circle since the round started
+	while(MeteorTargetQueue.Num() > 0)
+	{
+		AActor* Enemy = MeteorTargetQueue.Pop().Get();
+		if(Enemy && NearbyEnemies.Contains(Enemy))
+		{
+			return Enemy;
+		}
+	}
+
+	//whole round went stale, everyone left is new to the circle so start over with them
+	return PickNextMeteorTarget();
+}
+
+void AWizardCharacter::DropMeteor(const FVector& ImpactLocation, AActor* Target)
+{
+	//random element per meteor
+	const FGameplayTag DamageType = UGameplayAbilitySystemLibrary::GetRandomTagFromContainer(MeteorDamageTypes);
+
+	AWizardMeteor* Meteor = MeteorFallTime > 0.0f ? GetPooledMeteor() : nullptr;
+	if(!Meteor)
+	{
+		//no fall time (or nothing to show it with), land right away
+		MeteorImpact(ImpactLocation, Target, DamageType);
+		return;
+	}
+
+	//start up and off to the side so it comes in at an angle, all from roughly the same side so it reads as one shower
+	//height * tan(angle) so around 30 - 50 degrees
+	const float Yaw = MeteorShowerFallYaw + FMath::FRandRange(-MeteorFallYawVariance, MeteorFallYawVariance);
+	const FVector SideDirection = FRotator(0.0f, Yaw, 0.0f).Vector();
+	const float SideDistance = MeteorSpawnHeight * FMath::Tan(FMath::DegreesToRadians(MeteorFallAngle));
+	const FVector SkyLocation = ImpactLocation + FVector::UpVector * MeteorSpawnHeight + SideDirection * SideDistance;
+	Meteor->DropMeteor(SkyLocation, ImpactLocation, MeteorFallTime, Target, DamageType, GetElementColor(DamageType));
+}
+
+void AWizardCharacter::FillMeteorPool()
+{
+	for(int32 Index = 0; Index < MeteorPoolSize; Index++)
+	{
+		SpawnPooledMeteor();
+	}
+}
+
+AWizardMeteor* AWizardCharacter::GetPooledMeteor()
+{
+	for(AWizardMeteor* Meteor : MeteorPool)
+	{
+		if(IsValid(Meteor) && !Meteor->IsInUse())
+		{
+			return Meteor;
+		}
+	}
+
+	//pool ran dry, grow it instead of skipping a meteor
+	return SpawnPooledMeteor();
+}
+
+AWizardMeteor* AWizardCharacter::SpawnPooledMeteor()
+{
+	if(!MeteorClass)
+	{
+		return nullptr;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	AWizardMeteor* Meteor = GetWorld()->SpawnActor<AWizardMeteor>(MeteorClass, GetActorLocation(), FRotator::ZeroRotator, SpawnParams);
+	if(Meteor)
+	{
+		MeteorPool.Add(Meteor);
+	}
+
+	return Meteor;
+}
+
+bool AWizardCharacter::PickMeteorGroundSpot(FVector& OutImpactLocation) const
+{
+	const FVector Center = GetActorLocation();
+	const FVector2D Offset = FMath::RandPointInCircle(MeteorShowerRadius);
+	const FVector Column = Center + FVector(Offset.X, Offset.Y, 0.0f);
+
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_WorldStatic);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WizardMeteorGround), false, this);
+
+	FHitResult GroundHit;
+	const FVector TraceStart = Column + FVector::UpVector * MeteorSpawnHeight;
+	const FVector TraceEnd = Column - FVector::UpVector * MeteorSpawnHeight;
+	if(!GetWorld()->LineTraceSingleByObjectType(GroundHit, TraceStart, TraceEnd, ObjectParams, Params))
+	{
+		return false;
+	}
+
+	OutImpactLocation = GroundHit.ImpactPoint;
+	return true;
+}
+
+void AWizardCharacter::MeteorImpact(FVector ImpactLocation, TWeakObjectPtr<AActor> Target, FGameplayTag DamageType)
+{
+	if(!HasAuthority())
+	{
+		return;
+	}
+
+	//each meteor is locked onto its enemy, so it always hits them even if they moved while it was falling
+	if(AActor* EnemyActor = Target.Get())
+	{
+		float SpellPower = 0.0f;
+		if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+		{
+			SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+		}
+
+		const float DamageAmount = MeteorDamage + ((SpellPower * MeteorDamageModifier) * DamageCoefficient);
+
+		UE_LOG(LogTemp, Warning, TEXT("[WIZARD METEOR SHOWER] %s meteor hit %s"), *DamageType.ToString(), *EnemyActor->GetName());
+		
+		DealDamage(EnemyActor, DamageAmount, DamageType);
+		
+		if(DamageType == GameplayTags::Combat::DamageTypes::Celestial)
+		{
+			//no stacks for Celestial, it hits a second time like Celestial Cone Explosion
+			if(MeteorElementStacks > 0)
+			{
+				DealDamage(EnemyActor, DamageAmount, DamageType);
+			}
+		}
+		else
+		{
+			for(int32 i = 0; i < MeteorElementStacks; i++)
+			{
+				ApplyElementalStacks(EnemyActor, DamageType);
+			}
+		}
+	}
+
+	MulticastMeteorImpactFX(ImpactLocation, GetElementColor(DamageType));
+}
+
+void AWizardCharacter::EndMeteorShower()
+{
+	if(!HasAuthority())
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[METEOR SHOWER] Meteor Shower Has Ended."));
+
+	//meteors already in the air still land, no new ones start
+	GetWorldTimerManager().ClearTimer(MeteorShowerSpawnTimerHandle);
+	GetWorldTimerManager().ClearTimer(MeteorShowerDurationTimerHandle);
+
+	bMeteorShowerActive = false;
+
+	MulticastMeteorShowerStateFX(false);
+}
+
+void AWizardCharacter::ResetMeteorShowerCooldown()
+{
+	bCanMeteorShower = true;
+}
+
+void AWizardCharacter::MulticastMeteorShowerStateFX_Implementation(bool bStarted)
+{
+	if(bStarted)
+	{
+		OnMeteorShowerStarted(MeteorShowerDuration, MeteorShowerRadius);
+	}
+	else
+	{
+		OnMeteorShowerEnded();
+	}
+}
+
+void AWizardCharacter::NotifyMeteorFalling(const FVector& SkyLocation, const FVector& ImpactLocation, float FallTime)
+{
+	//debug until the meteor has a mesh / VFX of its own
+	DrawDebugCircle(GetWorld(), GetActorLocation(), MeteorShowerRadius, 48, FColor::Orange, false, MeteorSpawnInterval, 0, 3.0f, FVector(1.0f, 0.0f, 0.0f), FVector(0.0f, 1.0f, 0.0f), false);
+	DrawDebugLine(GetWorld(), SkyLocation, ImpactLocation, FColor::Orange, false, FallTime, 0, 6.0f);
+
+	OnMeteorFalling(SkyLocation, ImpactLocation, FallTime);
+}
+
+void AWizardCharacter::MulticastMeteorImpactFX_Implementation(FVector_NetQuantize ImpactLocation, FColor ElementColor)
+{
+	DrawDebugSphere(GetWorld(), ImpactLocation, MeteorImpactRadius, 16, ElementColor, false, 0.5f);
+
+	if(GetNetMode() != NM_DedicatedServer)
+	{
+		if(MeteorImpactVFX)
+		{
+			UNiagaraComponent* ImpactVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, MeteorImpactVFX, ImpactLocation);
+
+			//auto destroy only kicks in once the system finishes, a looping one never does, so stop it ourselves
+			if(ImpactVFX)
+			{
+				FTimerHandle VFXTimerHandle;
+				const FTimerDelegate StopVFXDelegate = FTimerDelegate::CreateWeakLambda(ImpactVFX, [ImpactVFX]()
+				{
+					//lets the particles already out fade, then auto destroy cleans up the component
+					ImpactVFX->Deactivate();
+				});
+				GetWorldTimerManager().SetTimer(VFXTimerHandle, StopVFXDelegate, MeteorImpactVFXLifetime, false);
+			}
+		}
+
+		if(MeteorImpactSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, MeteorImpactSound, ImpactLocation);
+		}
+	}
+
+	OnMeteorImpact(ImpactLocation);
+}
+// END ULTIMATE - METEOR SHOWER
