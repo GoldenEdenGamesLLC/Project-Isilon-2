@@ -18,6 +18,7 @@ class ACharacter;
 class UNiagaraSystem;
 class USoundBase;
 class AWizardChaosBolt;
+class AWizardMeteor;
 
 struct FInputActionInstance;
 struct FInputActionValue;
@@ -66,6 +67,12 @@ public:
 	// Server only. A Chaos Bolt hit something, explode in a circle around the impact point
 	void ChaosBoltExploded(const FVector& ImpactPoint, AActor* DirectHitActor, const FGameplayTag& DamageType);
 
+	// Server only. A pooled meteor landed, Target is null for ground meteors, those are just for show
+	void MeteorImpact(FVector ImpactLocation, TWeakObjectPtr<AActor> Target, FGameplayTag DamageType);
+
+	// every machine, a pooled meteor started falling
+	void NotifyMeteorFalling(const FVector& SkyLocation, const FVector& ImpactLocation, float FallTime);
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -87,6 +94,20 @@ protected:
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Dashing")
 	void OnDashEnd(FVector Location);
+
+	//Meteor Shower FX hooks for the Blueprint, called on every machine
+	UFUNCTION(BlueprintImplementableEvent, Category = "Meteor Shower")
+	void OnMeteorShowerStarted(float Duration, float Radius);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Meteor Shower")
+	void OnMeteorShowerEnded();
+
+	// a meteor starts falling from SkyLocation, lands on ImpactLocation after FallTime
+	UFUNCTION(BlueprintImplementableEvent, Category = "Meteor Shower")
+	void OnMeteorFalling(FVector SkyLocation, FVector ImpactLocation, float FallTime);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Meteor Shower")
+	void OnMeteorImpact(FVector ImpactLocation);
 
 private:
 	// ===========================================
@@ -273,7 +294,7 @@ private:
 	// ===========================================
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion")
-	float ConeExplosionDamage = 35.0f;
+	float ConeExplosionDamage = 45.0f;
 
 	// circle around the wizard where the cone starts, hits enemies hugging you
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion")
@@ -361,12 +382,127 @@ private:
 	void ApplyBurn(AActor* EnemyActor);
 	void TickBurn(TWeakObjectPtr<AActor> EnemyActor);
 
-	void DealMultipliedDamage(AActor* EnemyActor);
+	void ConeExplosionCelestialDamage(AActor* EnemyActor);
 
 	void ClearConeExplosionEffects();
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastConeExplosionFX(FVector Origin, FVector ConeDirection, FColor ElementColor);
+
+	// ===========================================
+	// Meteor Shower - Ultimate - Wizard
+	// ===========================================
+
+	bool bCanMeteorShower = true;
+	bool bMeteorShowerActive = false;
+
+	FTimerHandle MeteorShowerCooldownTimerHandle;
+	FTimerHandle MeteorShowerDurationTimerHandle;
+	FTimerHandle MeteorShowerSpawnTimerHandle;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	float MeteorShowerCooldown = 20.0f;
+
+	// how long meteors keep falling
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	float MeteorShowerDuration = 8.0f;
+
+	// circle around the wizard meteors fall in, it moves with the wizard
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	float MeteorShowerRadius = 2500.0f;
+
+	// one meteor every this many seconds (8s / 0.16s = 50 meteors), they take turns going through the enemies in the circle
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "0.05"))
+	float MeteorSpawnInterval = 0.16f;
+
+	// pick the Blueprint child with the meteor mesh / VFX
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	TSubclassOf<AWizardMeteor> MeteorClass;
+
+	// meteors spawned up front, more get added if they ever run out
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "1"))
+	int32 MeteorPoolSize = 45;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	float MeteorDamage = 60.0f;
+
+	// damage percent scaling with spellpower and then with damage coefficient
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "1"))
+	float MeteorDamageModifier = 2.0f;
+
+	// size of the impact FX sphere, damage only goes to the meteor's target
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	float MeteorImpactRadius = 250.0f;
+
+	// how far a meteor can land from the enemy it picked, so they don't all land dead center
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	float MeteorTargetScatter = 75.0f;
+
+	// time from spawning in the sky to hitting the ground, gives players something to see
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "0.0"))
+	float MeteorFallTime = 0.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower")
+	float MeteorSpawnHeight = 1500.0f;
+
+	// how far off straight down the meteors come in, 0 = straight down, 45 = as far sideways as down
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "0.0", ClampMax = "80.0"))
+	float MeteorFallAngle = 35.0f;
+
+	// every shower picks one random side for its meteors to come from, each meteor wanders this many degrees off that side
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "0.0", ClampMax = "180.0"))
+	float MeteorFallYawVariance = 15.0f;
+
+	// side the current shower's meteors come from, picked when the shower starts
+	float MeteorShowerFallYaw = 0.0f;
+
+	// each meteor picks one of these at random for its damage type
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (Categories = "Combat.DamageType"))
+	FGameplayTagContainer MeteorDamageTypes;
+
+	// Frost/Lightning/Fire stacks added per hit, Celestial has no stacks and hits a second time instead
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "0"))
+	int32 MeteorElementStacks = 5;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower|FX")
+	TObjectPtr<UNiagaraSystem> MeteorImpactVFX;
+
+	// impact VFX gets turned off after this long, otherwise a looping system never goes away
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower|FX", meta = (ClampMin = "0.0"))
+	float MeteorImpactVFXLifetime = 1.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower|FX")
+	TObjectPtr<USoundBase> MeteorImpactSound;
+
+	// server only
+	UPROPERTY()
+	TArray<TObjectPtr<AWizardMeteor>> MeteorPool;
+
+	// enemies still waiting for their turn this round, refilled from the circle once it runs dry
+	TArray<TWeakObjectPtr<AActor>> MeteorTargetQueue;
+
+	void FillMeteorPool();
+	AWizardMeteor* GetPooledMeteor();
+	AWizardMeteor* SpawnPooledMeteor();
+
+	void MeteorShowerPressed();
+	// every tick drops one meteor on the next enemy in the circle, or on the ground when there are none
+	void SpawnMeteor();
+	void DropMeteor(const FVector& ImpactLocation, AActor* Target);
+	AActor* PickNextMeteorTarget();
+	void EndMeteorShower();
+	void ResetMeteorShowerCooldown();
+	// random spot on the ground in the circle
+	bool PickMeteorGroundSpot(FVector& OutImpactLocation) const;
+
+	UFUNCTION(Server, Reliable)
+	void ServerMeteorShower();
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastMeteorShowerStateFX(bool bStarted);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastMeteorImpactFX(FVector_NetQuantize ImpactLocation, FColor ElementColor);
 
 	// ===========================================
 	// Stats
@@ -396,6 +532,9 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> IA_Move;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> IA_Sprint;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> IA_Jump;
@@ -463,6 +602,8 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category=Camera)
 	class UCameraComponent* followCamera;
+
+	UPROPERTY()
 
 	// ===========================================
 	// Crosshairs
