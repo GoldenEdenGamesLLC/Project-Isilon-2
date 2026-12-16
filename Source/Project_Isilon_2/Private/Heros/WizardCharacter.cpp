@@ -1702,6 +1702,7 @@ void AWizardCharacter::MeteorImpact(FVector ImpactLocation, TWeakObjectPtr<AActo
 	}
 
 	const float DamageAmount = MeteorDamage + ((SpellPower * MeteorDamageModifier) * DamageCoefficient);
+	// const float DamageAmount = 1.0f;
 
 	for(AActor* EnemyActor : HitEnemies)
 	{

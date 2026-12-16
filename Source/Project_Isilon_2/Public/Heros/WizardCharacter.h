@@ -342,6 +342,7 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Fire")
 	float BurnDamagePerStack = 3.0f;
+	// float BurnDamagePerStack = 0.1f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Fire")
 	float BurnTickInterval = 0.5f;
@@ -462,7 +463,7 @@ private:
 
 	// Frost/Lightning/Fire stacks added per hit, Celestial has no stacks and hits a second time instead
 	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower", meta = (ClampMin = "0"))
-	int32 MeteorElementStacks = 5;
+	int32 MeteorElementStacks = 3;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Meteor Shower|FX")
 	TObjectPtr<UNiagaraSystem> MeteorImpactVFX;
