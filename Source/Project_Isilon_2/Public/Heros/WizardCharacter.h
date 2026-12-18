@@ -74,6 +74,14 @@ public:
 	void NotifyMeteorFalling(const FVector& SkyLocation, const FVector& ImpactLocation, float FallTime);
 
 protected:
+	
+	/** Movement Speeds */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float WalkSpeed = 500.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float SprintSpeed = 800.0f;
+
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
 	virtual void PawnClientRestart() override;
@@ -514,7 +522,7 @@ private:
 	
 	float BaseHealth = 96.0f;
 	float MaxHealth = 96.0f;
-	
+
 	float DamageCoefficient = 1.5f;
 
 	float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser);
@@ -559,7 +567,26 @@ private:
 	TObjectPtr<UInputAction> IA_ControlledChaos;
 
 	void Move(const FInputActionValue& val);
+	void MoveCompleted(const FInputActionValue& val);
 	void Look(const FInputActionValue& val);
+
+	// ===========================================
+	// Sprint
+	// ===========================================
+
+	// locally controlled only, W (forward input) is being held right now
+	bool bMovingForward = false;
+
+	// owner sets it right away, server gets told so they agree on the walk speed
+	bool bIsSprinting = false;
+
+	// Ctrl while holding W starts it, letting go of W stops it
+	void StartSprint();
+	void StopSprint();
+	void SetSprinting(bool bNewSprinting);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetSprinting(bool bNewSprinting);
 
 	// ===========================================
 	// Interaction

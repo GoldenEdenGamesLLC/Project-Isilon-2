@@ -120,6 +120,9 @@ void AWizardCharacter::BeginPlay()
 	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &AWizardCharacter::OnInteractionSphereBeginOverlap);
 	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &AWizardCharacter::OnInteractionSphereEndOverlap);
 
+	//Blueprint can change WalkSpeed, start at that instead of the constructor's value
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+
 	if(HasAuthority())
 	{
 		FillChaosBoltPool();
@@ -182,7 +185,9 @@ void AWizardCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	if (UEnhancedInputComponent* EnhancedInputComponent = CastChecked<UEnhancedInputComponent>(PlayerInputComponent))
 	{
 		EnhancedInputComponent->BindAction(IA_Move, ETriggerEvent::Triggered, this, &AWizardCharacter::Move);
-		// EnhancedInputComponent->BindAction(IA_Sprint, ETriggerEvent::Triggered, this, &AWizardCharacter::Sprint);
+		EnhancedInputComponent->BindAction(IA_Move, ETriggerEvent::Completed, this, &AWizardCharacter::MoveCompleted);
+
+		EnhancedInputComponent->BindAction(IA_Sprint, ETriggerEvent::Started, this, &AWizardCharacter::StartSprint);
 		EnhancedInputComponent->BindAction(IA_Look, ETriggerEvent::Triggered, this, &AWizardCharacter::Look);
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Started, this, &AWizardCharacter::JumpPressed);
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Completed, this, &AWizardCharacter::StopJumping);
@@ -265,6 +270,63 @@ void AWizardCharacter::Move(const FInputActionValue& val)
 
 	AddMovementInput(ForwardVec, movementVec.Y);
 	AddMovementInput(RightVec, movementVec.X);
+
+	bMovingForward = movementVec.Y > 0.0f;
+
+	//let go of W but still holding A/S/D
+	if(bIsSprinting && !bMovingForward)
+	{
+		StopSprint();
+	}
+}
+
+void AWizardCharacter::MoveCompleted(const FInputActionValue& val)
+{
+	//no movement keys held at all
+	bMovingForward = false;
+	StopSprint();
+}
+
+void AWizardCharacter::StartSprint()
+{
+	//Ctrl does nothing unless W is already held
+	if(!bMovingForward || bIsSprinting)
+	{
+		return;
+	}
+
+	SetSprinting(true);
+}
+
+void AWizardCharacter::StopSprint()
+{
+	if(!bIsSprinting)
+	{
+		return;
+	}
+
+	SetSprinting(false);
+}
+
+void AWizardCharacter::SetSprinting(bool bNewSprinting)
+{
+	bIsSprinting = bNewSprinting;
+
+	if(UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->MaxWalkSpeed = bIsSprinting ? SprintSpeed : WalkSpeed;
+	}
+
+	//server moves us too, it has to use the same speed or it keeps snapping us back
+	if(!HasAuthority())
+	{
+		ServerSetSprinting(bNewSprinting);
+	}
+}
+
+void AWizardCharacter::ServerSetSprinting_Implementation(bool bNewSprinting)
+{
+	SetSprinting(bNewSprinting);
 }
 
 void AWizardCharacter::Look(const FInputActionValue& val)

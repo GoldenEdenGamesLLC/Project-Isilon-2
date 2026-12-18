@@ -1,4 +1,7 @@
 TODO//TOImplement:
+1. SPRINT
+2. THEN UI for flow of game
+3. Possible tank body in the game?
 
 Niceties
 1. Screen Stop when you die
