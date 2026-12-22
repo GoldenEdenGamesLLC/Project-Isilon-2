@@ -4,6 +4,8 @@
 #include "Enemies/EnemyRangedCharacter.h"
 #include "Enemies/EnemyRangedAIController.h"
 #include "Enemies/EnemyRangedProjectile.h"
+#include "Enemies/EnemyHealthBarWidget.h"
+
 #include "Data/EnemySpawner.h"
 #include "Data/EnemyAIStats.h"
 #include "Data/GameplayTags.h"
@@ -11,6 +13,8 @@
 
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 
@@ -22,6 +26,13 @@ AEnemyRangedCharacter::AEnemyRangedCharacter()
 
 	bReplicates = true;
 	SetReplicateMovement(true);
+
+	HealthBarWidgetComp = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarWidget"));
+	HealthBarWidgetComp->SetupAttachment(RootComponent);
+
+	HealthBarWidgetComp->SetRelativeLocation(FVector(0.f, 0.f, 110.f));
+	HealthBarWidgetComp->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBarWidgetComp->SetDrawSize(FVector2D(150.f, 15.f));
 
 	AIControllerClass = AEnemyRangedAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
@@ -60,6 +71,13 @@ void AEnemyRangedCharacter::BeginPlay()
 	if(HasAuthority())
 	{
 		FillProjectilePool();
+	}
+
+	// Health bar visibility is purely cosmetic, so a dedicated server has nothing to check
+	if(GetNetMode() != NM_DedicatedServer)
+	{
+		CheckHealthBarVisibility();
+		GetWorldTimerManager().SetTimer(DistanceCheckTimerHandle, this, &AEnemyRangedCharacter::CheckHealthBarVisibility, 0.15f, true);
 	}
 }
 
@@ -142,6 +160,14 @@ void AEnemyRangedCharacter::HandleHealthChanged(float OldHealth, float NewHealth
 {
 	RangedEnemyCurrentHealth = NewHealth;
 	// UE_LOG(LogTemp, Warning, TEXT("[SERVER] %s took %.1f damage. Health: %.1f"), *GetName(), OldHealth - NewHealth, RangedEnemyCurrentHealth);
+	
+	if(UEnemyHealthBarWidget* HealthWidget = Cast<UEnemyHealthBarWidget>(HealthBarWidgetComp->GetUserWidgetObject()))
+	{
+		if(NewHealth > 0.0f)
+		{
+			HealthWidget->UpdateHealthBar(RangedEnemyCurrentHealth, MaxHealth);
+		}
+	}
 
 	if(bPoolActive && OldHealth > 0.0f && NewHealth <= 0.0f)
 	{
@@ -156,9 +182,35 @@ void AEnemyRangedCharacter::HandleHealthChanged(float OldHealth, float NewHealth
 	}
 }
 
+void AEnemyRangedCharacter::CheckHealthBarVisibility()
+{
+	if(!HealthBarWidgetComp)
+	{
+		return;
+	}
+
+	// Runs on every machine against that machine's own player (the host on a listen server),
+	// so each player only sees the bars of enemies near them. Nothing here is replicated.
+	const APlayerController* LocalPC = GEngine->GetFirstLocalPlayerController(GetWorld());
+	const APawn* LocalPawn = LocalPC ? LocalPC->GetPawn() : nullptr;
+
+	const bool bInRange = LocalPawn && FVector::DistSquared(LocalPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(MaxHealthBarDistance);
+
+	if(HealthBarWidgetComp->IsVisible() != bInRange)
+	{
+		HealthBarWidgetComp->SetVisibility(bInRange);
+	}
+}
+
 void AEnemyRangedCharacter::OnRep_RangedEnemyCurrentHealth()
 {
 	// UE_LOG(LogTemp, Warning, TEXT("[CLIENT] RangedEnemyCurrentHealth =  %s health Updated: %.1f"), *GetName(), RangedEnemyCurrentHealth);
+
+	// HandleHealthChanged only runs on the server, so clients refresh their bar here
+	if(UEnemyHealthBarWidget* HealthWidget = Cast<UEnemyHealthBarWidget>(HealthBarWidgetComp->GetUserWidgetObject()))
+	{
+		HealthWidget->UpdateHealthBar(RangedEnemyCurrentHealth, MaxHealth);
+	}
 
 	//TODO:
 	//1. Hit Reaction (Knockback, hit reaction)
@@ -293,6 +345,11 @@ void AEnemyRangedCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats
 	InitHealthAttributes(MaxHealth);
 	Damage = BaseDamage * currentDamageCoefficient;
 	
+	if(UEnemyHealthBarWidget* HealthWidget = Cast<UEnemyHealthBarWidget>(HealthBarWidgetComp->GetUserWidgetObject()))
+	{
+		HealthWidget->UpdateHealthBar(RangedEnemyCurrentHealth, MaxHealth);
+	}
+
 	UE_LOG(LogTemp, Warning, TEXT("[RANGED ENEMY] Spawning new enemy from pool = %s."), *GetNameSafe(this));
 	UE_LOG(LogTemp, Warning, TEXT("[RANGED ENEMY] Spawning Enemy health set to = %f."), MaxHealth);
 

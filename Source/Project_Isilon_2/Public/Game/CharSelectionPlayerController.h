@@ -41,6 +41,9 @@ public:
 	EPlayableCharacter SelectedCharacter = EPlayableCharacter::Barbarian;
 
 	bool bHasSelectedCharacter = false;
+	
+	// local player only, each machine shows its own copy reading the shared game state clock
+	void ShowTimer();
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category="Character Selection")
@@ -58,6 +61,4 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UTimerWidget> TimerWidget;
 
-	// local player only, each machine shows its own copy reading the shared game state clock
-	void ShowTimer();
 };

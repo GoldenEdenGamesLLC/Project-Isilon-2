@@ -87,6 +87,8 @@ void ACharacterSelectionGameMode::SpawnSelectedCharacter(ACharSelectionPlayerCon
     {
         Player->ClientFinishCharacterSelection();
         UE_LOG(LogTemp, Warning, TEXT("[CHARACTER SELECTION] Spawned: %s"), *GetNameSafe(Player->GetPawn()));
+        
+        // Player->ShowTimer();
     }
     else
     {

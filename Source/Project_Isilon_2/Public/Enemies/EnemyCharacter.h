@@ -10,6 +10,7 @@
 
 class AEnemySpawner;
 class UEnemyAIStats;
+class UWidgetComponent;
 
 UCLASS()
 class PROJECT_ISILON_2_API AEnemyCharacter : public AEnemyCharacterBase, public IEnemyInterface
@@ -28,6 +29,15 @@ protected:
 	// Stats
 	// ===========================================
 
+	FTimerHandle DistanceCheckTimerHandle;
+	void CheckHealthBarVisibility();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="UI")
+	TObjectPtr<UWidgetComponent> HealthBarWidgetComp;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	float MaxHealthBarDistance = 2000.0f;
+	
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
 	float MeleeEnemyBaseHealth = 85.0f;
 

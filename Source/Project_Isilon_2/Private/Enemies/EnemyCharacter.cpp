@@ -6,10 +6,13 @@
 #include "Data/EnemySpawner.h"
 #include "Data/EnemyAIStats.h"
 #include "Enemies/EnemyAIController.h"
+#include "Enemies/EnemyHealthBarWidget.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
 #include "Data/GameplayTags.h"
 
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Engine/Engine.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "DrawDebugHelpers.h"
@@ -23,6 +26,13 @@ AEnemyCharacter::AEnemyCharacter()
 
 	bReplicates = true;
 	SetReplicateMovement(true);
+
+	HealthBarWidgetComp = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarWidget"));
+	HealthBarWidgetComp->SetupAttachment(RootComponent);
+
+	HealthBarWidgetComp->SetRelativeLocation(FVector(0.f, 0.f, 110.f));
+	HealthBarWidgetComp->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBarWidgetComp->SetDrawSize(FVector2D(150.f, 15.f));
 
 	AIControllerClass = AEnemyAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
@@ -41,6 +51,13 @@ AEnemyCharacter::AEnemyCharacter()
 void AEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Health bar visibility is purely cosmetic, so a dedicated server has nothing to check
+	if(GetNetMode() != NM_DedicatedServer)
+	{
+		CheckHealthBarVisibility();
+		GetWorldTimerManager().SetTimer(DistanceCheckTimerHandle, this, &AEnemyCharacter::CheckHealthBarVisibility, 0.15f, true);
+	}
 }
 
 // Called every frame
@@ -101,6 +118,14 @@ void AEnemyCharacter::HandleHealthChanged(float OldHealth, float NewHealth)
 {
 	MeleeEnemyCurrentHealth = NewHealth;
 	//UE_LOG(LogTemp, Warning, TEXT("[SERVER] %s took %.1f damage. Health: %.1f"), *GetName(), OldHealth - NewHealth, MeleeEnemyCurrentHealth);
+	
+	if(UEnemyHealthBarWidget* HealthWidget = Cast<UEnemyHealthBarWidget>(HealthBarWidgetComp->GetUserWidgetObject()))
+	{
+		if(NewHealth > 0.0f)
+		{
+			HealthWidget->UpdateHealthBar(MeleeEnemyCurrentHealth, MaxHealth);
+		}
+	}
 
 	if(bPoolActive && OldHealth > 0.0f && NewHealth <= 0.0f)
 	{
@@ -111,10 +136,36 @@ void AEnemyCharacter::HandleHealthChanged(float OldHealth, float NewHealth)
 	}
 }
 
+void AEnemyCharacter::CheckHealthBarVisibility()
+{
+	if(!HealthBarWidgetComp)
+	{
+		return;
+	}
+
+	// Runs on every machine against that machine's own player (the host on a listen server),
+	// so each player only sees the bars of enemies near them. Nothing here is replicated.
+	const APlayerController* LocalPC = GEngine->GetFirstLocalPlayerController(GetWorld());
+	const APawn* LocalPawn = LocalPC ? LocalPC->GetPawn() : nullptr;
+
+	const bool bInRange = LocalPawn && FVector::DistSquared(LocalPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(MaxHealthBarDistance);
+
+	if(HealthBarWidgetComp->IsVisible() != bInRange)
+	{
+		HealthBarWidgetComp->SetVisibility(bInRange);
+	}
+}
+
 void AEnemyCharacter::OnRep_MeleeEnemyCurrentHealth()
 {
 	//UE_LOG(LogTemp, Warning, TEXT("[CLIENT] MeleeEnemyCurrentHealth = %s health Updated: %.1f"), *GetName(), MeleeEnemyCurrentHealth);
-	
+
+	// HandleHealthChanged only runs on the server, so clients refresh their bar here
+	if(UEnemyHealthBarWidget* HealthWidget = Cast<UEnemyHealthBarWidget>(HealthBarWidgetComp->GetUserWidgetObject()))
+	{
+		HealthWidget->UpdateHealthBar(MeleeEnemyCurrentHealth, MaxHealth);
+	}
+
 	//TODO:
 	//1. Hit Reaction (Knockback, hit reaction)
 }
@@ -248,6 +299,11 @@ void AEnemyCharacter::ApplyDifficulty(const UEnemyAIStats* DifficultyStats, floa
 
 	UE_LOG(LogTemp, Warning, TEXT("[MELEE ENEMY] Spawning new enemy from pool = %s."), *GetNameSafe(this));
 	UE_LOG(LogTemp, Warning, TEXT("[MELEE ENEMY] Spawning Enemy health set to = %f."), MaxHealth);
+
+	if(UEnemyHealthBarWidget* HealthWidget = Cast<UEnemyHealthBarWidget>(HealthBarWidgetComp->GetUserWidgetObject()))
+	{
+		HealthWidget->UpdateHealthBar(MeleeEnemyCurrentHealth, MaxHealth);
+	}
 
 	// UE_LOG(LogTemp, Warning, TEXT("[DIFFICULTY] %s | RuntimeCoefficient: %.3f | HealthScale: %.3f | DamageScale: %.3f"),*GetName(), RuntimeCoefficient, HealthScaling, DamageScaling);
 	// UE_LOG(LogTemp, Warning, TEXT("[MELEE RANGED SCALING] CurrentHealthCoefficient = %f, CurrentDamageCoefficient = %f."), currentHealthCoefficient, currentDamageCoefficient);

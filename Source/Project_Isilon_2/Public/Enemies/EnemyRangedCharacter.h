@@ -11,6 +11,7 @@ class AController;
 class AEnemySpawner;
 class UEnemyAIStats;
 class AEnemyRangedProjectile;
+class UWidgetComponent;
 
 UCLASS()
 class PROJECT_ISILON_2_API AEnemyRangedCharacter : public AEnemyCharacterBase, public IEnemyInterface
@@ -28,6 +29,15 @@ protected:
 
 	virtual void PossessedBy(AController* NewController) override;
 	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="UI")
+	TObjectPtr<UWidgetComponent> HealthBarWidgetComp;
+
+	FTimerHandle DistanceCheckTimerHandle;
+	void CheckHealthBarVisibility();
+
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	float MaxHealthBarDistance = 2000.0f;
+
 	UPROPERTY(EditDefaultsOnly, Category="Health")
 	float RangedEnemyBaseHealth = 45.0f;
 	
