@@ -353,7 +353,7 @@ private:
 	// float BurnDamagePerStack = 0.1f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Fire")
-	float BurnTickInterval = 0.5f;
+	float BurnTickInterval = 1.0f;
 
 	// reapplying refreshes the duration back to this many ticks
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Fire")

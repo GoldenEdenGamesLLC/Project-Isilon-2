@@ -41,6 +41,7 @@ Wizard
 12. DONE When teleporting, make character go invisible and follow character.
 13. DONE Motion stops on Wizard when AA.
 14. DONE Burn is still a ton of damage?
+15. Put in mesh for Meteors.
 
 Ranger
 1. DONE Implement basics - Move, Look, Jump, Interact
