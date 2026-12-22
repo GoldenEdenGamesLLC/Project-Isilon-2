@@ -148,11 +148,21 @@ void AEnemyCharacter::CheckHealthBarVisibility()
 	const APlayerController* LocalPC = GEngine->GetFirstLocalPlayerController(GetWorld());
 	const APawn* LocalPawn = LocalPC ? LocalPC->GetPawn() : nullptr;
 
-	const bool bInRange = LocalPawn && FVector::DistSquared(LocalPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(MaxHealthBarDistance);
+	bool bShowBar = LocalPawn && FVector::DistSquared(LocalPawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(MaxHealthBarDistance);
 
-	if(HealthBarWidgetComp->IsVisible() != bInRange)
+	// Only trace once in range. WorldStatic only, so other enemies and players don't hide the bar.
+	if(bShowBar)
 	{
-		HealthBarWidgetComp->SetVisibility(bInRange);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(HealthBarSight), false);
+		Params.AddIgnoredActor(this);
+		Params.AddIgnoredActor(LocalPawn);
+
+		bShowBar = !GetWorld()->LineTraceTestByObjectType(LocalPawn->GetPawnViewLocation(), HealthBarWidgetComp->GetComponentLocation(), FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+	}
+
+	if(HealthBarWidgetComp->IsVisible() != bShowBar)
+	{
+		HealthBarWidgetComp->SetVisibility(bShowBar);
 	}
 }
 

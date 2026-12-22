@@ -1058,7 +1058,10 @@ void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
 	const bool bFoundEnemies = GetWorld()->OverlapMultiByObjectType(OverlapResults, ImpactPoint, FQuat::Identity, ObjectParams, AxeImpactSphere, QueryParams);
 	 
 	DrawDebugSphere(GetWorld(), ImpactPoint, ChainsOfRageMaxTetherDistance, 32, FColor::Red, false, ChainsOfRageDuration);
-	
+	//here
+
+	TSet<AActor*> AxeImpactedEnemies;
+
 	if(bFoundEnemies)
 	{
 		for(const FOverlapResult& OverlapHits : OverlapResults)
@@ -1087,10 +1090,32 @@ void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
 			}
 
 			ChainsOfRageTargets.AddUnique(EnemyActor);
+
 			UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Captured %s"), *EnemyActor->GetName());
 			UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] ChainsOfRage total targets = %d."), ChainsOfRageTargets.Num());
+					
+			//adds enemies to a list and does damage once per enemy
+			if(AxeImpactedEnemies.Contains(EnemyActor))
+			{
+				continue;
+			}
+			AxeImpactedEnemies.Add(EnemyActor);
+		
+			float DamageAmount = 0.0f;
+			float SpellPower = 0.0f;
+			float AttackPower = 0.0f;
+			if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+			{
+				SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+				AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+			}
+
+			DamageAmount = ChainsOfRageAxeLandingDamage + (AttackPower * DamageCoefficient);
+			DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
 		}
 	}
+
+	//end here
 
 	GetWorldTimerManager().SetTimer(ChainsOfRageTetherHandle, this, &ABarbarianCharacter::UpdateChainsOfRageTethers, 0.02f, true);
 	GetWorldTimerManager().SetTimer(ChainsOfRageDurationHandle, this, &ABarbarianCharacter::EndChainsOfRage, ChainsOfRageDuration, false);

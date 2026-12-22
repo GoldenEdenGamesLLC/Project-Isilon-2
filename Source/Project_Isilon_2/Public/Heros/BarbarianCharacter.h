@@ -224,6 +224,9 @@ private:
 
 	// damage to each enemy the axe flies through
 	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability|Axe")
+	float ChainsOfRageAxeLandingDamage = 35.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability|Axe")
 	float ChainsOfRageAxeDamage = 25.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Chains of Rage Ability")
