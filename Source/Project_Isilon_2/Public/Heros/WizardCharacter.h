@@ -80,7 +80,7 @@ protected:
 	float WalkSpeed = 500.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
-	float SprintSpeed = 800.0f;
+	float SprintSpeed = 700.0f;
 
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;

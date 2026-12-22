@@ -78,7 +78,7 @@ ABarbarianCharacter::ABarbarianCharacter()
 	UCharacterMovementComponent* charMoveComp = GetCharacterMovement();
 	charMoveComp->bOrientRotationToMovement = true;
 	charMoveComp->RotationRate = FRotator(0.0f, 750.0f, 0.0f);
-	charMoveComp->MaxWalkSpeed = 500.f; //faster gameplay??
+	charMoveComp->MaxWalkSpeed = 500.f;
 	charMoveComp->MinAnalogWalkSpeed = 20.f;
 	charMoveComp->MaxAcceleration = 4000.0f;
 	charMoveComp->BrakingDecelerationWalking = 4000.0f;
@@ -195,6 +195,9 @@ void ABarbarianCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	if (UEnhancedInputComponent* EnhancedInputComponent = CastChecked<UEnhancedInputComponent>(PlayerInputComponent))
 	{
 		EnhancedInputComponent->BindAction(IA_Move, ETriggerEvent::Triggered, this, &ABarbarianCharacter::Move);
+		EnhancedInputComponent->BindAction(IA_Move, ETriggerEvent::Completed, this, &ABarbarianCharacter::MoveCompleted);
+
+		EnhancedInputComponent->BindAction(IA_Sprint, ETriggerEvent::Started, this, &ABarbarianCharacter::StartSprint);
 		EnhancedInputComponent->BindAction(IA_Look, ETriggerEvent::Triggered, this, &ABarbarianCharacter::Look);
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Started, this, &ABarbarianCharacter::JumpPressed);
 		EnhancedInputComponent->BindAction(IA_Jump, ETriggerEvent::Completed, this, &ABarbarianCharacter::StopJumping);
@@ -232,6 +235,63 @@ void ABarbarianCharacter::Move(const FInputActionValue& val)
 
 	AddMovementInput(ForwardVec, movementVec.Y);
 	AddMovementInput(RightVec, movementVec.X);
+
+	bMovingForward = movementVec.Y > 0.0f;
+
+	//let go of W but still holding A/S/D
+	if(bIsSprinting && !bMovingForward)
+	{
+		StopSprint();
+	}
+}
+
+void ABarbarianCharacter::MoveCompleted(const FInputActionValue& val)
+{
+	//no movement keys held at all
+	bMovingForward = false;
+	StopSprint();
+}
+
+void ABarbarianCharacter::StartSprint()
+{
+	//Ctrl does nothing unless W is already held
+	if(!bMovingForward || bIsSprinting)
+	{
+		return;
+	}
+
+	SetSprinting(true);
+}
+
+void ABarbarianCharacter::StopSprint()
+{
+	if(!bIsSprinting)
+	{
+		return;
+	}
+
+	SetSprinting(false);
+}
+
+void ABarbarianCharacter::SetSprinting(bool bNewSprinting)
+{
+	bIsSprinting = bNewSprinting;
+
+	if(UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->MaxWalkSpeed = bIsSprinting ? SprintSpeed : WalkSpeed;
+	}
+
+	//server moves us too, it has to use the same speed or it keeps snapping us back
+	if(!HasAuthority())
+	{
+		ServerSetSprinting(bNewSprinting);
+	}
+}
+
+void ABarbarianCharacter::ServerSetSprinting_Implementation(bool bNewSprinting)
+{
+	SetSprinting(bNewSprinting);
 }
 
 void ABarbarianCharacter::Look(const FInputActionValue& val)

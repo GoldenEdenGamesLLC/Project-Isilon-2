@@ -13,6 +13,8 @@ Niceties
 Heroes
 1. DONE Find out why Attack Power and Spell Power arent being received in DealDamage function.
 2. Implement a Sprint.
+3. Change Camera for sprint to angle back further.
+4. Implement speed racer effects.
 
 Barbarian
 1. Have Player Take Damage
@@ -79,9 +81,3 @@ Business
 3. Possibly give percentage of game profits and the $42k
 4. Add Nick to the Business and file now as a multi member LLC
 5. Get Gusto or some payment service
-
-TODO:
-Already set up this way to have this scaling, just call per ability and say the type of damage using the DealDamage function.
-1. Wizard no physical scaling - All Abilities scale with ability power.
-2. Barbarian all physical scaling.
-3. Ranger will have both per ability.

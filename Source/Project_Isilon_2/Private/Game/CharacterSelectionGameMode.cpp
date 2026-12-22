@@ -4,11 +4,14 @@
 #include "Game/CharacterSelectionGameMode.h"
 #include "Game/CharSelectionPlayerController.h"
 #include "Game/HeroPlayerState.h"
+#include "Game/TimerGameState.h"
 
 ACharacterSelectionGameMode::ACharacterSelectionGameMode()
 {
     PlayerControllerClass = ACharSelectionPlayerController::StaticClass();
     PlayerStateClass = AHeroPlayerState::StaticClass();
+    //holds the match clock, host owns it and every client reads the replicated copy
+    GameStateClass = ATimerGameState::StaticClass();
 
     DefaultPawnClass = nullptr;
 }

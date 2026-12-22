@@ -56,6 +56,14 @@ public:
 	void ChainsOfRageAxeHitEnemy(AActor* EnemyActor);
 
 protected:
+	
+	/** Movement Speeds */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float WalkSpeed = 500.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float SprintSpeed = 700.0f;
+
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PawnClientRestart() override;
@@ -373,6 +381,9 @@ private:
 	TObjectPtr<UInputAction> IA_Move;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> IA_Sprint;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> IA_Jump;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
@@ -394,7 +405,26 @@ private:
 	TObjectPtr<UInputAction> IA_Massacre;
 
 	void Move(const FInputActionValue& val);
+	void MoveCompleted(const FInputActionValue& val);
 	void Look(const FInputActionValue& val);
+
+	// ===========================================
+	// Sprint
+	// ===========================================
+
+	// locally controlled only, W (forward input) is being held right now
+	bool bMovingForward = false;
+
+	// owner sets it right away, server gets told so they agree on the walk speed
+	bool bIsSprinting = false;
+
+	// Ctrl while holding W starts it, letting go of W stops it
+	void StartSprint();
+	void StopSprint();
+	void SetSprinting(bool bNewSprinting);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetSprinting(bool bNewSprinting);
 
 	// ===========================================
 	// Interaction

@@ -11,6 +11,7 @@
  */
 
 class UUserWidget;
+class UTimerWidget;
 
 UENUM(BlueprintType)
 enum class EPlayableCharacter : uint8
@@ -33,7 +34,8 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerSelectCharacter(EPlayableCharacter PlayerChar);
 
-	UFUNCTION(Server, Reliable)
+	// runs on the owning player's machine, closes the selection screen and shows the HUD
+	UFUNCTION(Client, Reliable)
 	void ClientFinishCharacterSelection();
 
 	EPlayableCharacter SelectedCharacter = EPlayableCharacter::Barbarian;
@@ -48,4 +50,14 @@ protected:
 	TObjectPtr<UUserWidget> CharacterSelectionWidget;
 
 	void ShowCharacterSelection();
+
+	// match clock in the corner, pick the WBP child of UTimerWidget
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UTimerWidget> TimerWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<UTimerWidget> TimerWidget;
+
+	// local player only, each machine shows its own copy reading the shared game state clock
+	void ShowTimer();
 };

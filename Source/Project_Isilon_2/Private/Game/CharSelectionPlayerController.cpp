@@ -1,8 +1,10 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
+//Player Controller
 
 #include "Game/CharSelectionPlayerController.h"
 #include "Game/CharacterSelectionGameMode.h"
+#include "Game/TimerWidget.h"
 
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -57,6 +59,8 @@ void ACharSelectionPlayerController::ServerSelectCharacter_Implementation(EPlaya
     }
 
     GM->SpawnSelectedCharacter(this, PlayerChar);
+    
+    ShowTimer();
 }
 
 void ACharSelectionPlayerController::ClientFinishCharacterSelection_Implementation()
@@ -70,4 +74,21 @@ void ACharSelectionPlayerController::ClientFinishCharacterSelection_Implementati
     bShowMouseCursor = false;
 
     UWidgetBlueprintLibrary::SetInputMode_GameOnly(this);
+}
+
+//Timer
+void ACharSelectionPlayerController::ShowTimer()
+{
+    //already up, or a respawn called this again
+    if(!IsLocalController() || !TimerWidgetClass || TimerWidget)
+    {
+        return;
+    }
+
+    TimerWidget = CreateWidget<UTimerWidget>(this, TimerWidgetClass);
+
+    if(TimerWidget)
+    {
+        TimerWidget->AddToViewport();
+    }
 }
