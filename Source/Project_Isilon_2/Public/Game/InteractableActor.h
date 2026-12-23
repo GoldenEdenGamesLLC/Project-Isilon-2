@@ -8,13 +8,16 @@
 
 class ACharacter;
 class USphereComponent;
+class UStaticMeshComponent;
+class UGameplayEffect;
+class APickupSpawner;
 
 UCLASS()
 class PROJECT_ISILON_2_API AInteractableActor : public AActor
 {
 	GENERATED_BODY()
-	
-public:	
+
+public:
 	// Sets default values for this actor's properties
 	AInteractableActor();
 
@@ -25,12 +28,36 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
 	TObjectPtr<USphereComponent> InteractionCollision;
 
-public:	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Interaction")
+	TObjectPtr<UStaticMeshComponent> PickupMesh;
+
+	// ===========================================
+	// GAMEPLAY EFFECT PICKUP
+	// ===========================================
+
+	// Applied to whoever interacts. Leave empty for interactables that aren't pickups.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction|Pickup")
+	TSubclassOf<UGameplayEffect> PickupEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction|Pickup", meta=(ClampMin=1.0f))
+	float PickupEffectLevel = 1.0f;
+
+	// Destroy after a successful pickup (and tell the spawner so it can respawn one)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction|Pickup")
+	bool bConsumeOnInteract = true;
+
+	bool ApplyPickupEffect(ACharacter* InteractingPlayer);
+
+	TWeakObjectPtr<APickupSpawner> OwningSpawner;
+
+public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	UFUNCTION(BlueprintCallable, Category = "Interaction")
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Interaction")
 	void Interact(ACharacter* InteractingPlayer);
 
 	virtual void Interact_Implementation(ACharacter* InteractingPlayer);
+
+	void SetOwningSpawner(APickupSpawner* Spawner) { OwningSpawner = Spawner; }
 };
