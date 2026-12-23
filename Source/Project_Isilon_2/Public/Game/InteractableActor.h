@@ -59,5 +59,5 @@ public:
 
 	virtual void Interact_Implementation(ACharacter* InteractingPlayer);
 
-	void SetOwningSpawner(APickupSpawner* Spawner) { OwningSpawner = Spawner; }
+	void SetOwningSpawner(APickupSpawner* Spawner);
 };

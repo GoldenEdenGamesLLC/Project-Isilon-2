@@ -79,6 +79,12 @@ void AInteractableActor::Interact_Implementation(ACharacter* InteractingPlayer)
 	}
 }
 
+//defined here (not inline in the header) since APickupSpawner is only forward declared there
+void AInteractableActor::SetOwningSpawner(APickupSpawner* Spawner)
+{
+	OwningSpawner = Spawner;
+}
+
 bool AInteractableActor::ApplyPickupEffect(ACharacter* InteractingPlayer)
 {
 	//heroes keep their ASC on the PlayerState, the globals lookup goes through IAbilitySystemInterface
