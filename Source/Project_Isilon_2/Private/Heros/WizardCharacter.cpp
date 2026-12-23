@@ -195,7 +195,7 @@ void AWizardCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		
 		//Ability Implementation
 		EnhancedInputComponent->BindAction(IA_Dash, ETriggerEvent::Started, this, &AWizardCharacter::DashPressed);
-		EnhancedInputComponent->BindAction(IA_BasicAttack, ETriggerEvent::Started, this, &AWizardCharacter::BasicAttackPressed);
+		EnhancedInputComponent->BindAction(IA_BasicAttack, ETriggerEvent::Triggered, this, &AWizardCharacter::BasicAttackPressed);
 		EnhancedInputComponent->BindAction(IA_ControlledChaos, ETriggerEvent::Started, this, &AWizardCharacter::ControlledChaosBlastPressed);
 		EnhancedInputComponent->BindAction(IA_Ultimate, ETriggerEvent::Started, this, &AWizardCharacter::MeteorShowerPressed);
 	}

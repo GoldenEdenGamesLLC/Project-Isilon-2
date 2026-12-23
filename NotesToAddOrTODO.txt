@@ -1,8 +1,7 @@
 TODO//TOImplement:
 1. THEN UI for flow of game
 2. Interactions for stats
-3. Change Attack Speed to scale like league.
-4. Possible tank body in the game?
+3. Possible tank body in the game?
 
 Niceties
 1. Screen Stop when you die
@@ -11,12 +10,16 @@ Niceties
 4. Good other rewards from monster drops - Double points, insta kill, other boosts... 
 4a. Have an owl or something drop and scan the area for chests/item drops.
 5. Seamless loading (Data Layer * World Partition)? https://www.youtube.com/watch?v=F4mpmDbtSms
+6. Ragdoll when you die?
+
+Pickups
+1. Completed Attack Speed pickup in zombies like fashion, make others including insta kill maybe all CD's up.
+2. Make Money system for being able to buy chests.
+3. Make chests and then do the gambling
 
 Heroes
-1. DONE Find out why Attack Power and Spell Power arent being received in DealDamage function.
-2. Implement a Sprint.
-3. Change Camera for sprint to angle back further.
-4. Implement speed racer effects.
+1. Change Camera for sprint to angle back further.
+2. Implement speed racer effects.
 
 Barbarian
 1. Have Player Take Damage
@@ -28,14 +31,16 @@ Barbarian
 7. Implement fall damage
 	
 Wizard
-1. DONE Change interaction to be plugged into each character.
-2. Have Player Take Damage
-3. Continue making stats - Add in leveling system for character to increase stats passively.
-4. Death animation
-5. Interaction's
-6. Health Bar
-7. Show Cooldowns
-8. Implement fall damage
+1. Have Player Take Damage
+2. Continue making stats - Add in leveling system for character to increase stats passively.
+3. Death animation
+4. Interaction's
+5. Health Bar
+6. Show Cooldowns
+7. Implement fall damage
+8. Implement Attack Speed at all for wizard
+9. Implement Attack Speed modifier for wizard Basic Attack
+10. Have Wizard be able to hold click to attack.
 
 Ranger
 1. Have Player Take Damage
@@ -48,22 +53,25 @@ Ranger
 8. Implement Left Click
 9. Implement Shift
 10. Implement R
+11. Implement All modifiers including Attack Speed and other respective modifiers.
+12. Have Ranger be able to hold down left click to basic attack.
+
 
 Enemies
 1. Death Animations
 2. Stat increases
-6. Status Effects Shown
+3. Status Effects Shown
 
 World
 1. Interaction for chests/item
-3. Show difficulty
-4. Day Night Cycles?
-5. Aurora Borealis
-6. Lighting for the level (Torches?)
-7. RTX and Shaders
-8. Have enemies spawn only where character is.
-9. Dynamic world loading
-9a. https://forums.unrealengine.com/t/ue5-4-5-5-c-guide-on-how-to-load-classic-map-and-level-instances-looking-for-feedback/2043484
+2. Show difficulty
+3. Day Night Cycles?
+4. Aurora Borealis
+5. Lighting for the level (Torches?)
+6. RTX and Shaders
+7. Have enemies spawn only where character is.
+8. Dynamic world loading
+8a. https://forums.unrealengine.com/t/ue5-4-5-5-c-guide-on-how-to-load-classic-map-and-level-instances-looking-for-feedback/2043484
 
 Business
 1. Change Business Address
