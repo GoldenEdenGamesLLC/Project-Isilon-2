@@ -151,7 +151,6 @@ private:
 	bool bCanBasicAttack = true;
 	FTimerHandle BasicAttackCooldownTimerHandle;
 	FTimerHandle BasicAttackWindupTimerHandle;
-	FRotator PendingAttackRotation;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
 	float BaseAttackSpeed = 0.625f; //Beginning attack speed
