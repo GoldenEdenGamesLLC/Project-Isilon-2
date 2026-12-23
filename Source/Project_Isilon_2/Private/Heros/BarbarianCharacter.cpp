@@ -7,7 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "Camera/CameraComponent.h"
-#include "Heros/InteractableActor.h"
+#include "Game/InteractableActor.h"
 #include "Heros/BarbarianChainsOfRageAxe.h"
 #include "Data/GameplayTags.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
@@ -530,6 +530,19 @@ void ABarbarianCharacter::MulticastDashHandlerFX_Implementation(FVector Start, F
 //END DASH
 
 //BEGIN BASIC ATTACK
+float ABarbarianCharacter::GetAttackSpeed() const
+{
+	float BonusAttackSpeed = 0.0f;
+
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		BonusAttackSpeed = ASC->GetNumericAttribute(UTagAttributeSet::GetBonusAttackSpeedAttribute());
+	}
+
+	const float AttackSpeed = BaseAttackSpeed + (BonusAttackSpeed * AttackSpeedRatio);
+	return FMath::Clamp(AttackSpeed, 0.1f, MaxAttackSpeed);
+}
+
 void ABarbarianCharacter::BasicAttackPressed()
 {
 	if(!bCanBasicAttack)
@@ -538,9 +551,7 @@ void ABarbarianCharacter::BasicAttackPressed()
 	}
 
 	const FRotator AimRotation = followCamera->GetComponentRotation();
-
-	FRotator AttackRotation(0.0f, AimRotation.Yaw, 0.0f);
-	SetActorRotation(AttackRotation);
+	SetActorRotation(FRotator(0.0f, AimRotation.Yaw, 0.0f));
 
 	if(HasAuthority())
 	{
@@ -549,15 +560,9 @@ void ABarbarianCharacter::BasicAttackPressed()
 	}
 
 	bCanBasicAttack = false;
-	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &ABarbarianCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
+	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &ABarbarianCharacter::BasicAttackCompleted, OneSecond / GetAttackSpeed(), false);
 
 	ServerBasicAttack(AimRotation);
-}
-
-//resets basic attack cd
-void ABarbarianCharacter::BasicAttackCompleted()
-{
-	bCanBasicAttack = true;
 }
 
 void ABarbarianCharacter::ServerBasicAttack_Implementation(FRotator AimRotation)
@@ -572,27 +577,35 @@ void ABarbarianCharacter::ServerBasicAttack_Implementation(FRotator AimRotation)
 
 void ABarbarianCharacter::PerformBasicAttack(FRotator AimRotation)
 {
-	if(!HasAuthority())
-	{
-		return;
-	}
-
-	if(!bCanBasicAttack)
+	if(!HasAuthority() || !bCanBasicAttack)
 	{
 		return;
 	}
 
 	bCanBasicAttack = false;
-	
-	const FVector AttackDirection = AimRotation.Vector().GetSafeNormal();
-	const FRotator CharacterRotation(0.0f, AimRotation.Yaw, 0.0f);
+	PendingAttackRotation = AimRotation;
+	SetActorRotation(FRotator(0.0f, AimRotation.Yaw, 0.0f));
 
-	SetActorRotation(CharacterRotation);
+	// old implementation
+	// const FVector AttackDirection = AimRotation.Vector().GetSafeNormal();
+	// const FRotator CharacterRotation(0.0f, AimRotation.Yaw, 0.0f);
+	// SetActorRotation(CharacterRotation);
 	
-	//specifically for the barbarian
-	FVector Start = GetActorLocation();
-	FVector AttackStart = Start + (AttackDirection * BasicAttackStartDistance);
-	FVector End = Start + (AttackDirection * BasicAttackEndDistance);
+	const float AttackTime = OneSecond / GetAttackSpeed();
+	const float WindupTime = AttackTime * WindupPercent;
+
+	GetWorldTimerManager().SetTimer(BasicAttackWindupTimerHandle, this, &ABarbarianCharacter::ApplyBasicAttackHit, WindupTime, false);
+	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &ABarbarianCharacter::BasicAttackCompleted, AttackTime, false);
+
+	//when attack montage is added, play it here, and with PlayRate scaled so the hit frame lines up with windup time
+}
+
+void ABarbarianCharacter::ApplyBasicAttackHit()
+{
+	const FVector AttackDirection = PendingAttackRotation.Vector().GetSafeNormal();
+	const FVector Start = GetActorLocation();
+	const FVector AttackStart = Start + (AttackDirection * BasicAttackStartDistance);
+	const FVector End = Start + (AttackDirection * BasicAttackEndDistance);
 
 	TArray<FHitResult> HitResults;
 	FCollisionQueryParams QueryParams;
@@ -600,38 +613,44 @@ void ABarbarianCharacter::PerformBasicAttack(FRotator AimRotation)
 
 	FCollisionShape AttackSweep = FCollisionShape::MakeCapsule(BasicAttackRadius, BasicAttackHalfHeight);
 
-	bool bHit = GetWorld()->SweepMultiByChannel(HitResults, AttackStart, End, FQuat::Identity, ECC_Pawn, AttackSweep, QueryParams);
+	const bool bHit = GetWorld()->SweepMultiByChannel(HitResults, AttackStart, End, FQuat::Identity, ECC_Pawn, AttackSweep, QueryParams);
 
-	TSet<AActor*> damagedActors;
-	if(bHit)
+	float AttackPower = 0.0f;
+	float SpellPower = 0.0f;
+
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
 	{
-		for(auto& Hit : HitResults)
-		{
-			//deal damage
-			AActor* HitActor = Hit.GetActor();
-			if(HitActor)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[SERVER] Basic Attack Hit: %s"), *HitActor->GetName());
-				damagedActors.Add(HitActor);
-				
-				float DamageAmount = 0.0f;
-				float SpellPower = 0.0f;
-				float AttackPower = 0.0f;
-				if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
-				{
-					SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
-					AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
-				}
+		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
+		SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+	}
 
-				DamageAmount = BasicAttackDamage + (AttackPower * DamageCoefficient);
-				DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
-			}
+	const float DamageAmount = BasicAttackDamage + (AttackPower * DamageCoefficient);
+	TSet<AActor*> damagedActors;
+	for(auto& Hit : HitResults)
+	{
+		//deal damage
+		AActor* HitActor = Hit.GetActor();
+		if(!HitActor || damagedActors.Contains(HitActor))
+		{
+			continue;
 		}
+		damagedActors.Add(HitActor);
+		
+		DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
 	}
 
 	MulticastBasicAttackFX(AttackStart, End, bHit);
+}
 
-	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &ABarbarianCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
+//For stuns or other cancellations in the future
+void ABarbarianCharacter::CancelBasicAttackWindup()
+{
+	if(GetWorldTimerManager().IsTimerActive(BasicAttackWindupTimerHandle))
+	{
+		GetWorldTimerManager().ClearTimer(BasicAttackWindupTimerHandle);
+		GetWorldTimerManager().ClearTimer(BasicAttackCooldownTimerHandle);
+		bCanBasicAttack = true;
+	}
 }
 
 void ABarbarianCharacter::MulticastBasicAttackFX_Implementation(FVector AttackStart, FVector End, bool bHit)
@@ -639,6 +658,12 @@ void ABarbarianCharacter::MulticastBasicAttackFX_Implementation(FVector AttackSt
 	DrawDebugCapsule(GetWorld(), AttackStart, BasicAttackHalfHeight, BasicAttackRadius, FQuat::Identity, FColor::Yellow, false, 1.0f);
 
 	DrawDebugCapsule(GetWorld(), End, BasicAttackHalfHeight, BasicAttackRadius, FQuat::Identity, bHit ? FColor::Red : FColor::Green, false, 1.0f);
+}
+
+//resets basic attack cd
+void ABarbarianCharacter::BasicAttackCompleted()
+{
+	bCanBasicAttack = true;
 }
 //END BASIC ATTACK
 

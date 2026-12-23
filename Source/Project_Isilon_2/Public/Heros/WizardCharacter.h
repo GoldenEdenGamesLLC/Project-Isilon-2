@@ -6,7 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "Heros/HeroCharacterBase.h"
 #include "Logging/LogMacros.h"
-#include "InteractionParams.h"
+#include "Game/InteractionParams.h"
 #include "WizardCharacter.generated.h"
 
 class UInputMappingContext;
@@ -353,7 +353,7 @@ private:
 	// float BurnDamagePerStack = 0.1f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Fire")
-	float BurnTickInterval = 1.0f;
+	float BurnTickInterval = 0.75f;
 
 	// reapplying refreshes the duration back to this many ticks
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Fire")

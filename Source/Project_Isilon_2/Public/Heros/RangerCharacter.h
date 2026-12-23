@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "Heros/HeroCharacterBase.h"
 #include "Logging/LogMacros.h"
-#include "InteractionParams.h"
+#include "Game/InteractionParams.h"
 #include "RangerCharacter.generated.h"
 
 class UInputMappingContext;

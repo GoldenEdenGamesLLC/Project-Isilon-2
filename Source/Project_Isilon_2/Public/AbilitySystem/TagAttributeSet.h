@@ -45,6 +45,11 @@ public:
 	//==========================================
 	// Offense
 	// ===========================================
+
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_BonusAttackSpeed, Category = "Offense")
+	FGameplayAttributeData BonusAttackSpeed;
+	ATTRIBUTE_ACCESSORS(UTagAttributeSet, BonusAttackSpeed)
+
 	// Scales Physical damage
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_AttackPower, Category = "Offense")
 	FGameplayAttributeData AttackPower;
@@ -108,6 +113,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_MaxHealth(const FGameplayAttributeData& OldValue);
+
+	UFUNCTION()
+	void OnRep_BonusAttackSpeed(const FGameplayAttributeData& OldValue);
 
 	UFUNCTION()
 	void OnRep_AttackPower(const FGameplayAttributeData& OldValue);

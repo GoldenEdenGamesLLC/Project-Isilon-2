@@ -11,6 +11,7 @@ UTagAttributeSet::UTagAttributeSet()
 	// Safe defaults; real values come from each hero's init attributes effect
 	InitHealth(100.0f);
 	InitMaxHealth(100.0f);
+	InitBonusAttackSpeed(0.0f);
 	InitAttackPower(0.0f);
 	InitSpellPower(0.0f);
 	InitCritChance(0.0f);
@@ -30,6 +31,7 @@ void UTagAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, Health, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, MaxHealth, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, BonusAttackSpeed, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, AttackPower, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, SpellPower, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, CritChance, COND_None, REPNOTIFY_Always);
@@ -101,6 +103,11 @@ void UTagAttributeSet::OnRep_Health(const FGameplayAttributeData& OldValue)
 void UTagAttributeSet::OnRep_MaxHealth(const FGameplayAttributeData& OldValue)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, MaxHealth, OldValue);
+}
+
+void UTagAttributeSet::OnRep_BonusAttackSpeed(const FGameplayAttributeData& OldValue)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, BonusAttackSpeed, OldValue);
 }
 
 void UTagAttributeSet::OnRep_AttackPower(const FGameplayAttributeData& OldValue)

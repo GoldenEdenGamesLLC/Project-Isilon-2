@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Heros/InteractableActor.h"
+#include "Game/InteractableActor.h"
 
 #include "Components/SphereComponent.h"
 #include "Heros/BarbarianCharacter.h"

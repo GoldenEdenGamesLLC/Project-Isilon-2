@@ -7,7 +7,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "Camera/CameraComponent.h"
-#include "Heros/InteractableActor.h"
+#include "Game/InteractableActor.h"
 #include "Heros/WizardChaosBolt.h"
 #include "Heros/WizardMeteor.h"
 #include "Data/GameplayTags.h"

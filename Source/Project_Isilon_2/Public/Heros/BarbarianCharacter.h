@@ -6,7 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "Heros/HeroCharacterBase.h"
 #include "Logging/LogMacros.h"
-#include "InteractionParams.h"
+#include "Game/InteractionParams.h"
 #include "BarbarianCharacter.generated.h"
 
 class UInputMappingContext;
@@ -147,11 +147,27 @@ private:
 	// Basic Attack
 	// ===========================================
 	
+	float OneSecond = 1.0f;
 	bool bCanBasicAttack = true;
 	FTimerHandle BasicAttackCooldownTimerHandle;
+	FTimerHandle BasicAttackWindupTimerHandle;
+	FRotator PendingAttackRotation;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackSpeed = 0.75f;
+	float BaseAttackSpeed = 0.625f; //Beginning attack speed
+
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
+	float AttackSpeedRatio = 0.625f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
+	float MaxAttackSpeed = 100.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float WindupPercent = 0.25f;
+
+	float GetAttackSpeed() const;
+	void ApplyBasicAttackHit();
+	void CancelBasicAttackWindup();
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
 	float BasicAttackDamage = 20.0f;

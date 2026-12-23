@@ -1,7 +1,8 @@
 TODO//TOImplement:
-1. SPRINT
-2. THEN UI for flow of game
-3. Possible tank body in the game?
+1. THEN UI for flow of game
+2. Interactions for stats
+3. Change Attack Speed to scale like league.
+4. Possible tank body in the game?
 
 Niceties
 1. Screen Stop when you die
@@ -9,6 +10,7 @@ Niceties
 3. Slow motion after screen stop to show your character die
 4. Good other rewards from monster drops - Double points, insta kill, other boosts... 
 4a. Have an owl or something drop and scan the area for chests/item drops.
+5. Seamless loading (Data Layer * World Partition)? https://www.youtube.com/watch?v=F4mpmDbtSms
 
 Heroes
 1. DONE Find out why Attack Power and Spell Power arent being received in DealDamage function.
@@ -24,7 +26,6 @@ Barbarian
 5. Health Bar
 6. Show Cooldowns
 7. Implement fall damage
-8. DONE Chains of Rage doing damage 3x???
 	
 Wizard
 1. DONE Change interaction to be plugged into each character.
@@ -35,38 +36,26 @@ Wizard
 6. Health Bar
 7. Show Cooldowns
 8. Implement fall damage
-9. DONE Implement Chaos Bolt 
-10. DONE Implement Blink
-11. DONE Implement Meteor Smash
-12. DONE When teleporting, make character go invisible and follow character.
-13. DONE Motion stops on Wizard when AA.
-14. DONE Burn is still a ton of damage?
-15. Put in mesh for Meteors.
 
 Ranger
-1. DONE Implement basics - Move, Look, Jump, Interact
-2. Have Player Take Damage
-3. Continue making stats - Add in leveling system for character to increase stats passively.
-4. Death animation
-5. Interaction's
-6. Health Bar
-7. Show Cooldowns
-8. Implement fall damage
-9. Implement Left Click
-10. Implement Shift
-11. Implement R
+1. Have Player Take Damage
+2. Continue making stats - Add in leveling system for character to increase stats passively.
+3. Death animation
+4. Interaction's
+5. Health Bar
+6. Show Cooldowns
+7. Implement fall damage
+8. Implement Left Click
+9. Implement Shift
+10. Implement R
 
 Enemies
 1. Death Animations
 2. Stat increases
-3. Health Bars
-4. Pathing makes them chase you and stare at a wall
-5. Ranged Enemies need to continue pathing to current position but only check position every second or so
 6. Status Effects Shown
 
 World
 1. Interaction for chests/item
-2. Timer
 3. Show difficulty
 4. Day Night Cycles?
 5. Aurora Borealis
