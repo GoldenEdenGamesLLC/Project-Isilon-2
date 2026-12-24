@@ -555,27 +555,27 @@ void ABarbarianCharacter::BasicAttackPressed()
 
 	if(HasAuthority())
 	{
-		PerformBasicAttack(AimRotation);
+		PerformBasicAttack();
 		return;
 	}
 
 	bCanBasicAttack = false;
 	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &ABarbarianCharacter::BasicAttackCompleted, OneSecond / GetAttackSpeed(), false);
 
-	ServerBasicAttack(AimRotation);
+	ServerBasicAttack();
 }
 
-void ABarbarianCharacter::ServerBasicAttack_Implementation(FRotator AimRotation)
+void ABarbarianCharacter::ServerBasicAttack_Implementation()
 {
 	if(!bCanBasicAttack)
 	{
 		return;
 	}
 
-	PerformBasicAttack(AimRotation);
+	PerformBasicAttack();
 }
 
-void ABarbarianCharacter::PerformBasicAttack(FRotator AimRotation)
+void ABarbarianCharacter::PerformBasicAttack()
 {
 	if(!HasAuthority() || !bCanBasicAttack)
 	{
@@ -583,7 +583,6 @@ void ABarbarianCharacter::PerformBasicAttack(FRotator AimRotation)
 	}
 
 	bCanBasicAttack = false;
-	SetActorRotation(FRotator(0.0f, AimRotation.Yaw, 0.0f));
 
 	const float AttackTime = OneSecond / GetAttackSpeed();
 	const float WindupTime = AttackTime * WindupPercent;
@@ -599,8 +598,6 @@ void ABarbarianCharacter::ApplyBasicAttackHit()
 	//aim is read when the windup ends, not when the button was pressed, so the swing follows the camera
 	//on the server this is the controller's rotation, which the camera boom follows
 	const FRotator AimRotation = GetBaseAimRotation();
-	SetActorRotation(FRotator(0.0f, AimRotation.Yaw, 0.0f));
-
 	const FVector AttackDirection = AimRotation.Vector().GetSafeNormal();
 	const FVector Start = GetActorLocation();
 	const FVector AttackStart = Start + (AttackDirection * BasicAttackStartDistance);

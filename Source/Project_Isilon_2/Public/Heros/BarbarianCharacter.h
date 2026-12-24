@@ -151,7 +151,11 @@ private:
 	bool bCanBasicAttack = true;
 	FTimerHandle BasicAttackCooldownTimerHandle;
 	FTimerHandle BasicAttackWindupTimerHandle;
-	
+
+	//local only, keeps the character facing the camera through the windup (rotation is client driven)
+	bool bFaceAimWhileAttacking = false;
+	FTimerHandle BasicAttackFacingTimerHandle;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
 	float BaseAttackSpeed = 0.625f; //Beginning attack speed
 
@@ -184,10 +188,10 @@ private:
 	float BasicAttackEndDistance = 150.0f;
 
 	void BasicAttackPressed();
-	void PerformBasicAttack(FRotator AimRotation);
+	void PerformBasicAttack();
 
 	UFUNCTION(Server, Reliable)
-	void ServerBasicAttack(FRotator AimRotation);
+	void ServerBasicAttack();
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastBasicAttackFX(FVector Start, FVector End, bool bHit);
