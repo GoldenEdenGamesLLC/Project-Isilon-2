@@ -45,7 +45,7 @@ protected:
 	float RangedEnemyCurrentHealth = 45.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
-	float BaseDamage = 8.0f;
+	float BaseDamage = 7.0f;
 
 	// fly speed before EnemySpeedCoefficient
 	UPROPERTY(EditDefaultsOnly, Category="Stats")

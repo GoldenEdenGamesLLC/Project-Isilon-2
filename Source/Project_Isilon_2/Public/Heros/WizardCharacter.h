@@ -209,16 +209,16 @@ private:
 	FTimerHandle BasicAttackFacingTimerHandle;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
-	float BaseAttackSpeed = 0.625f; //Beginning attack speed
+	float BaseAttackSpeed = 1.0f; //Beginning attack speed
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
-	float AttackSpeedRatio = 0.625f;
+	float AttackSpeedRatio = 1.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float MaxAttackSpeed = 100.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt", meta=(ClampMin="0.0", ClampMax="1.0"))
-	float WindupPercent = 0.25f;
+	float WindupPercent = 0.125f;
 
 	float GetAttackSpeed() const;
 	void ApplyBasicAttackHit();
