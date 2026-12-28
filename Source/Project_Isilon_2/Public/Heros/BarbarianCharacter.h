@@ -152,7 +152,6 @@ private:
 	FTimerHandle BasicAttackCooldownTimerHandle;
 	FTimerHandle BasicAttackWindupTimerHandle;
 
-	//local only, keeps the character facing the camera through the windup (rotation is client driven)
 	bool bFaceAimWhileAttacking = false;
 	FTimerHandle BasicAttackFacingTimerHandle;
 
@@ -166,7 +165,7 @@ private:
 	float MaxAttackSpeed = 100.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta=(ClampMin="0.0", ClampMax="1.0"))
-	float WindupPercent = 0.25f;
+	float WindupPercent = 0.175f;
 
 	float GetAttackSpeed() const;
 	void ApplyBasicAttackHit();
