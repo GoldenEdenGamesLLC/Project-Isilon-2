@@ -763,9 +763,8 @@ void AWizardCharacter::BasicAttackPressed()
 		return;
 	}
 
-	bCanBasicAttack = false;
-
-	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &AWizardCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
+	// bCanBasicAttack = false;
+	// GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &AWizardCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
 
 	ServerBasicAttack();
 }

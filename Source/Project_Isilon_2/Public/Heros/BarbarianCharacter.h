@@ -165,7 +165,7 @@ private:
 	float MaxAttackSpeed = 100.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta=(ClampMin="0.0", ClampMax="1.0"))
-	float WindupPercent = 0.25f;
+	float WindupPercent = 0.175f;
 
 	float GetAttackSpeed() const;
 	void ApplyBasicAttackHit();

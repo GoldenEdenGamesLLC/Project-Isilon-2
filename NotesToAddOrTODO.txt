@@ -38,9 +38,6 @@ Wizard
 5. Health Bar
 6. Show Cooldowns
 7. Implement fall damage
-8. Implement Attack Speed at all for wizard
-9. Implement Attack Speed modifier for wizard Basic Attack
-10. Have Wizard be able to hold click to attack.
 
 Ranger
 1. Have Player Take Damage
@@ -52,9 +49,10 @@ Ranger
 7. Implement fall damage
 8. Implement Left Click
 9. Implement Shift
-10. Implement R
-11. Implement All modifiers including Attack Speed and other respective modifiers.
-12. Have Ranger be able to hold down left click to basic attack.
+10. Implement Ctrl sprint
+11. Implement R
+12. Implement All modifiers including Attack Speed and other respective modifiers.
+13. Have Ranger be able to hold down left click to basic attack.
 
 
 Enemies

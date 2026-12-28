@@ -5,6 +5,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "AbilitySystem/TagAttributeSet.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Data/PickupSpawner.h"
@@ -106,9 +107,18 @@ bool AInteractableActor::ApplyPickupEffect(ACharacter* InteractingPlayer)
 		return false;
 	}
 
+	const float BonusAttackSpeedBefore = ASC->GetNumericAttribute(UTagAttributeSet::GetBonusAttackSpeedAttribute());
+
 	ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 
-	UE_LOG(LogTemp, Warning, TEXT("[PICKUP] Applied %s to %s."), *GetNameSafe(PickupEffect), *GetNameSafe(InteractingPlayer));
+	//each pickup is its own active effect (stacking None), so the count should go up by one every pickup
+	FGameplayEffectQuery Query;
+	Query.EffectDefinition = PickupEffect;
+
+	UE_LOG(LogTemp, Warning, TEXT("[PICKUP] Applied %s to %s | BonusAttackSpeed %.2f -> %.2f | Active copies = %d"),
+		*GetNameSafe(PickupEffect), *GetNameSafe(InteractingPlayer),
+		BonusAttackSpeedBefore, ASC->GetNumericAttribute(UTagAttributeSet::GetBonusAttackSpeedAttribute()),
+		ASC->GetActiveEffects(Query).Num());
 
 	return true;
 }

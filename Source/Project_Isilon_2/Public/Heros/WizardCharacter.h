@@ -202,61 +202,61 @@ private:
 
 	float OneSecond = 1.0f;
 	bool bCanBasicAttack = true;
+	bool bFaceAimWhileAttacking = false;
+	
 	FTimerHandle BasicAttackCooldownTimerHandle;
 	FTimerHandle BasicAttackWindupTimerHandle;
-
-	bool bFaceAimWhileAttacking = false;
 	FTimerHandle BasicAttackFacingTimerHandle;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float BaseAttackSpeed = 0.625f; //Beginning attack speed
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float AttackSpeedRatio = 0.625f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float MaxAttackSpeed = 100.0f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt", meta=(ClampMin="0.0", ClampMax="1.0"))
-	float WindupPercent = 0.375f;
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt", meta=(ClampMin="0.0", ClampMax="1.0"))
+	float WindupPercent = 0.25f;
 
 	float GetAttackSpeed() const;
 	void ApplyBasicAttackHit();
 	void CancelBasicAttackWindup();
 	
 	// one bolt per element, pick the Blueprint child for each
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	TSubclassOf<AWizardChaosBolt> LightningChaosBoltClass;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	TSubclassOf<AWizardChaosBolt> FireChaosBoltClass;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	TSubclassOf<AWizardChaosBolt> FrostChaosBoltClass;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	TSubclassOf<AWizardChaosBolt> CelestialChaosBoltClass;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	// float BasicAttackSpeed = 1.0f;
 	float BasicAttackSpeed = 0.33f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float BasicAttackDamage = 12.5f; //base damage
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt", meta = (Categories = "Combat.DamageType"))
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt", meta = (Categories = "Combat.DamageType"))
 	FGameplayTagContainer ElementalBasicAttackDamageTypes;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt", meta = (ClampMin = "1"))
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt", meta = (ClampMin = "1"))
 	int32 ChaosBoltPoolSize = 10;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float BasicAttackStartDistance = 40.0f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float BasicAttackEndDistance = 10000.0f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack Chaos Bolt Ability|Bolt")
+	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
 	float ChaosBoltExplosionRadius = 100.0f;
 
 	// server only
