@@ -152,7 +152,6 @@ private:
 	FTimerHandle BasicAttackCooldownTimerHandle;
 	FTimerHandle BasicAttackWindupTimerHandle;
 
-	//local only, keeps the character facing the camera through the windup (rotation is client driven)
 	bool bFaceAimWhileAttacking = false;
 	FTimerHandle BasicAttackFacingTimerHandle;
 

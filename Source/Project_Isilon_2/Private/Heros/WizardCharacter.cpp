@@ -736,8 +736,20 @@ void AWizardCharacter::GetDefaultHealth(float& OutHealth, float& OutMaxHealth) c
 }
 // END DEFENSE
 
-// left click is single chaos elemental damage type
 // Basic Attack Start
+float AWizardCharacter::GetAttackSpeed() const
+{
+	float BonusAttackSpeed = 0.0f;
+
+	if(const UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+	{
+		BonusAttackSpeed = ASC->GetNumericAttribute(UTagAttributeSet::GetBonusAttackSpeedAttribute());
+	}
+
+	const float AttackSpeed = BaseAttackSpeed + (BonusAttackSpeed * AttackSpeedRatio);
+	return FMath::Clamp(AttackSpeed, 0.1f, MaxAttackSpeed);
+}
+
 void AWizardCharacter::BasicAttackPressed()
 {
 	if(!bCanBasicAttack)
@@ -745,14 +757,9 @@ void AWizardCharacter::BasicAttackPressed()
 		return;
 	}
 
-	const FRotator AimRotation = followCamera->GetComponentRotation();
-
-	FRotator AttackRotation(0.0f, AimRotation.Yaw, 0.0f);
-	SetActorRotation(AttackRotation);
-
 	if(HasAuthority())
 	{
-		PerformBasicAttack(AimRotation);
+		PerformBasicAttack();
 		return;
 	}
 
@@ -760,39 +767,23 @@ void AWizardCharacter::BasicAttackPressed()
 
 	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &AWizardCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
 
-	ServerBasicAttack(AimRotation);
+	ServerBasicAttack();
 }
 
-void AWizardCharacter::ServerBasicAttack_Implementation(FRotator AimRotation)
+void AWizardCharacter::ServerBasicAttack_Implementation()
 {
 	if(!bCanBasicAttack)
 	{
 		return;
 	}
 
-	PerformBasicAttack(AimRotation);
+	PerformBasicAttack();
 }
 
-void AWizardCharacter::PerformBasicAttack(FRotator AimRotation)
+void AWizardCharacter::ApplyBasicAttackHit()
 {
-	if(!HasAuthority())
-	{
-		return;
-	}
-
-	if(!bCanBasicAttack)
-	{
-		return;
-	}
-
-	bCanBasicAttack = false;
-
-	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &AWizardCharacter::BasicAttackCompleted, BasicAttackSpeed, false);
-
+	const FRotator AimRotation = followCamera->GetComponentRotation();
 	const FVector AttackDirection = AimRotation.Vector().GetSafeNormal();
-	const FRotator CharacterRotation(0.0f, AimRotation.Yaw, 0.0f);
-
-	SetActorRotation(CharacterRotation);
 
 	//DAMAGE TYPING FOR SPELLS
 	UE_LOG(LogTemp, Warning, TEXT("[WIZARD] bElementSelected = %s"), (bElementSelected ? TEXT("TRUE") : TEXT("FALSE")));
@@ -813,6 +804,33 @@ void AWizardCharacter::PerformBasicAttack(FRotator AimRotation)
 
 	const FVector Start = GetActorLocation() + (AttackDirection * BasicAttackStartDistance);
 	ChaosBolt->LaunchBolt(Start, AttackDirection, DamageType, GetElementColor(DamageType), BasicAttackEndDistance);
+}
+
+//For stuns or other cancellations in the future
+void AWizardCharacter::CancelBasicAttackWindup()
+{
+	if(GetWorldTimerManager().IsTimerActive(BasicAttackWindupTimerHandle))
+	{
+		GetWorldTimerManager().ClearTimer(BasicAttackWindupTimerHandle);
+		GetWorldTimerManager().ClearTimer(BasicAttackCooldownTimerHandle);
+		bCanBasicAttack = true;
+	}
+}
+
+void AWizardCharacter::PerformBasicAttack()
+{
+	if(!HasAuthority() || !bCanBasicAttack)
+	{
+		return;
+	}
+
+	bCanBasicAttack = false;
+
+	const float AttackTime = OneSecond / GetAttackSpeed();
+	const float WindupTime = AttackTime * WindupPercent;
+
+	GetWorldTimerManager().SetTimer(BasicAttackWindupTimerHandle, this, &AWizardCharacter::ApplyBasicAttackHit, WindupTime, false);
+	GetWorldTimerManager().SetTimer(BasicAttackCooldownTimerHandle, this, &AWizardCharacter::BasicAttackCompleted, AttackTime, false);
 }
 
 void AWizardCharacter::FillChaosBoltPool()
