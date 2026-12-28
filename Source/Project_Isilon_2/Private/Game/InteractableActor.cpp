@@ -27,7 +27,7 @@ AInteractableActor::AInteractableActor()
 	InteractionCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	InteractionCollision->SetCollisionObjectType(ECC_WorldDynamic);
 	InteractionCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
-	//hero InteractionSphere overlaps WorldDynamic, both sides need to overlap for the event to fire
+	//hero InteractionComponent overlaps WorldDynamic, both sides need to overlap for the event to fire
 	InteractionCollision->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Overlap);
 	InteractionCollision->SetGenerateOverlapEvents(true);
 

@@ -6,12 +6,10 @@
 #include "GameFramework/Actor.h"
 #include "Heros/HeroCharacterBase.h"
 #include "Logging/LogMacros.h"
-#include "Game/InteractionParams.h"
 #include "BarbarianCharacter.generated.h"
 
 class UInputMappingContext;
-class AInteractableActor;
-class USphereComponent;
+class UInteractionComponent;
 class UInputAction;
 class UUserWidget;
 class ACharacter;
@@ -165,14 +163,14 @@ private:
 	float MaxAttackSpeed = 100.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack", meta=(ClampMin="0.0", ClampMax="1.0"))
-	float WindupPercent = 0.0875;
+	float WindupPercent = 0.0875f;
 
 	float GetAttackSpeed() const;
 	void ApplyBasicAttackHit();
 	void CancelBasicAttackWindup();
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackDamage = 20.0f;
+	float BasicAttackDamage = 30.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
 	float BasicAttackHalfHeight = 50.0f;
@@ -184,7 +182,7 @@ private:
 	float BasicAttackStartDistance = 80.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack")
-	float BasicAttackEndDistance = 150.0f;
+	float BasicAttackEndDistance = 175.0f;
 
 	void BasicAttackPressed();
 	void PerformBasicAttack();
@@ -451,34 +449,11 @@ private:
 	// Interaction
 	// ===========================================
 
+	// interaction range + interact logic lives here, IA_Interact just calls into it
 	UPROPERTY(VisibleAnywhere, Category = "Interaction")
-	TObjectPtr<USphereComponent> InteractionSphere;
-
-	UPROPERTY()
-	TObjectPtr<AInteractableActor> NearbyInteractable = nullptr;
-
-	UFUNCTION()
-	void OnInteractionSphereBeginOverlap(
-		UPrimitiveComponent* OverlappedComponent,
-		AActor* OtherActor,
-		UPrimitiveComponent* OtherComp,
-		int32 OtherBodyIndex,
-		bool bFromSweep,
-		const FHitResult& SweepResult);
-
-	void HandleInteractionOverlap(const FSphereInteractionParams& Params);
-
-	UFUNCTION()
-	void OnInteractionSphereEndOverlap(
-		UPrimitiveComponent* OverlappedComponent,
-		AActor* OtherActor,
-		UPrimitiveComponent* OtherComp,
-		int32 OtherBodyIndex);
+	TObjectPtr<UInteractionComponent> InteractionComponent;
 
 	void InteractWithObject(const FInputActionValue& val);
-
-	UFUNCTION(Server, Reliable)
-	void ServerInteract(AInteractableActor* Interactable);
 
 	// ===========================================
 	// Camera

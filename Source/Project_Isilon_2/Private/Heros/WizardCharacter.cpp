@@ -5,9 +5,8 @@
 
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/SphereComponent.h"
 #include "Camera/CameraComponent.h"
-#include "Game/InteractableActor.h"
+#include "Game/InteractionComponent.h"
 #include "Heros/WizardChaosBolt.h"
 #include "Heros/WizardMeteor.h"
 #include "Data/GameplayTags.h"
@@ -79,12 +78,8 @@ AWizardCharacter::AWizardCharacter()
 	followCamera->bUsePawnControlRotation = false;
 	
 	//Interaction
-	InteractionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionSphere"));
-	InteractionSphere->SetupAttachment(RootComponent);
-	InteractionSphere->SetSphereRadius(200.0f);
-	InteractionSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	InteractionSphere->SetCollisionResponseToAllChannels(ECollisionResponse::ECR_Ignore);
-	InteractionSphere->SetCollisionResponseToChannel(ECC_WorldDynamic, ECollisionResponse::ECR_Overlap);
+	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
+	InteractionComponent->SetupAttachment(RootComponent);
 
  	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
@@ -116,9 +111,6 @@ AWizardCharacter::AWizardCharacter()
 void AWizardCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	
-	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &AWizardCharacter::OnInteractionSphereBeginOverlap);
-	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &AWizardCharacter::OnInteractionSphereEndOverlap);
 
 	//Blueprint can change WalkSpeed, start at that instead of the constructor's value
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
@@ -614,82 +606,7 @@ void AWizardCharacter::PlayDashFX(const FVector& Location, bool bStart)
 // START INTERACTION
 void AWizardCharacter::InteractWithObject(const FInputActionValue& val)
 {
-	if(!NearbyInteractable)
-	{
-		return;
-	}
-
-	if(HasAuthority())
-	{
-		ServerInteract_Implementation(NearbyInteractable);
-	}
-	else
-	{
-		ServerInteract(NearbyInteractable);
-	}
-}
-
-void AWizardCharacter::OnInteractionSphereBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
-{
-	if(!OtherActor || OtherActor == this)
-	{
-		return;
-	}
-
-	AInteractableActor* Interactable = Cast<AInteractableActor>(OtherActor);
-
-	if(Interactable)
-	{
-		NearbyInteractable = Interactable;
-
-		UE_LOG(LogTemp, Warning, TEXT("Inside range to press [E] to Interact with %s."), *Interactable->GetName());
-
-		FSphereInteractionParams Params;
-		
-		Params.OverlappedComponent = OverlappedComponent;
-		Params.OtherActor = OtherActor;
-		Params.OtherComp = OtherComp;
-		Params.OtherBodyIndex = OtherBodyIndex;
-		Params.bFromSweep = bFromSweep;
-		Params.SweepResult = SweepResult;
-		
-		HandleInteractionOverlap(Params);
-		//ShowInteractionPrompt();
-	}
-}
-
-void AWizardCharacter::OnInteractionSphereEndOverlap(UPrimitiveComponent *OverlappedComponent, AActor *OtherActor, UPrimitiveComponent *OtherComp, int32 OtherBodyIndex)
-{
-	if(OtherActor == NearbyInteractable)
-	{
-		NearbyInteractable = nullptr;
-
-		UE_LOG(LogTemp, Warning, TEXT("Left interaction range."));
-
-		//HideInteractionPrompt();
-	}
-}
-
-void AWizardCharacter::HandleInteractionOverlap(const FSphereInteractionParams& Params)
-{
-	
-}
-
-void AWizardCharacter::ServerInteract_Implementation(AInteractableActor* Interactable)
-{
-	if(!Interactable)
-	{
-		return;
-	}
-
-	const float Distance = FVector::Dist(GetActorLocation(), Interactable->GetActorLocation());
-
-	if(Distance > 250.0f)
-	{
-		return;
-	}
-
-	Interactable->Interact(this);
+	InteractionComponent->TryInteract();
 }
 //END INTERACTION
 

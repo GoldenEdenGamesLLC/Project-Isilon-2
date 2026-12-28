@@ -6,12 +6,10 @@
 #include "GameFramework/Actor.h"
 #include "Heros/HeroCharacterBase.h"
 #include "Logging/LogMacros.h"
-#include "Game/InteractionParams.h"
 #include "WizardCharacter.generated.h"
 
 class UInputMappingContext;
-class AInteractableActor;
-class USphereComponent;
+class UInteractionComponent;
 class UInputAction;
 class UUserWidget;
 class ACharacter;
@@ -238,11 +236,7 @@ private:
 	TSubclassOf<AWizardChaosBolt> CelestialChaosBoltClass;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
-	// float BasicAttackSpeed = 1.0f;
-	float BasicAttackSpeed = 0.33f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt")
-	float BasicAttackDamage = 12.5f; //base damage
+	float BasicAttackDamage = 20.0f; //base damage
 
 	UPROPERTY(EditDefaultsOnly, Category = "Basic Attack - Chaos Bolt Ability|Bolt", meta = (Categories = "Combat.DamageType"))
 	FGameplayTagContainer ElementalBasicAttackDamageTypes;
@@ -613,34 +607,11 @@ private:
 	// Interaction
 	// ===========================================
 
+	// interaction range + interact logic lives here, IA_Interact just calls into it
 	UPROPERTY(VisibleAnywhere, Category = "Interaction")
-	TObjectPtr<USphereComponent> InteractionSphere;
-
-	UPROPERTY()
-	TObjectPtr<AInteractableActor> NearbyInteractable = nullptr;
-
-	UFUNCTION()
-	void OnInteractionSphereBeginOverlap(
-		UPrimitiveComponent* OverlappedComponent,
-		AActor* OtherActor,
-		UPrimitiveComponent* OtherComp,
-		int32 OtherBodyIndex,
-		bool bFromSweep,
-		const FHitResult& SweepResult);
-
-	void HandleInteractionOverlap(const FSphereInteractionParams& Params);
-
-	UFUNCTION()
-	void OnInteractionSphereEndOverlap(
-		UPrimitiveComponent* OverlappedComponent,
-		AActor* OtherActor,
-		UPrimitiveComponent* OtherComp,
-		int32 OtherBodyIndex);
+	TObjectPtr<UInteractionComponent> InteractionComponent;
 
 	void InteractWithObject(const FInputActionValue& val);
-
-	UFUNCTION(Server, Reliable)
-	void ServerInteract(AInteractableActor* Interactable);
 
 	// ===========================================
 	// Camera

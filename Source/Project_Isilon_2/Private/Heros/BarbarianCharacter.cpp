@@ -5,9 +5,8 @@
 
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/SphereComponent.h"
 #include "Camera/CameraComponent.h"
-#include "Game/InteractableActor.h"
+#include "Game/InteractionComponent.h"
 #include "Heros/BarbarianChainsOfRageAxe.h"
 #include "Data/GameplayTags.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
@@ -60,12 +59,8 @@ ABarbarianCharacter::ABarbarianCharacter()
 	followCamera->bUsePawnControlRotation = false;
 	
 	//Interaction
-	InteractionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("InteractionSphere"));
-	InteractionSphere->SetupAttachment(RootComponent);
-	InteractionSphere->SetSphereRadius(200.0f);
-	InteractionSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	InteractionSphere->SetCollisionResponseToAllChannels(ECollisionResponse::ECR_Ignore);
-	InteractionSphere->SetCollisionResponseToChannel(ECC_WorldDynamic, ECollisionResponse::ECR_Overlap);
+	InteractionComponent = CreateDefaultSubobject<UInteractionComponent>(TEXT("InteractionComponent"));
+	InteractionComponent->SetupAttachment(RootComponent);
 
  	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
@@ -99,9 +94,6 @@ ABarbarianCharacter::ABarbarianCharacter()
 void ABarbarianCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-
-	InteractionSphere->OnComponentBeginOverlap.AddDynamic(this, &ABarbarianCharacter::OnInteractionSphereBeginOverlap);
-	InteractionSphere->OnComponentEndOverlap.AddDynamic(this, &ABarbarianCharacter::OnInteractionSphereEndOverlap);
 
 	if(HasAuthority())
 	{
@@ -666,83 +658,9 @@ void ABarbarianCharacter::BasicAttackCompleted()
 // START INTERACTION
 void ABarbarianCharacter::InteractWithObject(const FInputActionValue& val)
 {
-	if(!NearbyInteractable)
-	{
-		return;
-	}
-
-	if(HasAuthority())
-	{
-		ServerInteract_Implementation(NearbyInteractable);
-	}
-	else
-	{
-		ServerInteract(NearbyInteractable);
-	}
+	InteractionComponent->TryInteract();
 }
-
-void ABarbarianCharacter::OnInteractionSphereBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
-{
-	if(!OtherActor || OtherActor == this)
-	{
-		return;
-	}
-
-	AInteractableActor* Interactable = Cast<AInteractableActor>(OtherActor);
-
-	if(Interactable)
-	{
-		NearbyInteractable = Interactable;
-
-		UE_LOG(LogTemp, Warning, TEXT("Inside range to press [E] to Interact with %s."), *Interactable->GetName());
-
-		FSphereInteractionParams Params;
-		
-		Params.OverlappedComponent = OverlappedComponent;
-		Params.OtherActor = OtherActor;
-		Params.OtherComp = OtherComp;
-		Params.OtherBodyIndex = OtherBodyIndex;
-		Params.bFromSweep = bFromSweep;
-		Params.SweepResult = SweepResult;
-		
-		HandleInteractionOverlap(Params);
-		//ShowInteractionPrompt();
-	}
-}
-
-void ABarbarianCharacter::OnInteractionSphereEndOverlap(UPrimitiveComponent *OverlappedComponent, AActor *OtherActor, UPrimitiveComponent *OtherComp, int32 OtherBodyIndex)
-{
-	if(OtherActor == NearbyInteractable)
-	{
-		NearbyInteractable = nullptr;
-
-		UE_LOG(LogTemp, Warning, TEXT("Left interaction range."));
-
-		//HideInteractionPrompt();
-	}
-}
-
-void ABarbarianCharacter::HandleInteractionOverlap(const FSphereInteractionParams& Params)
-{
-	
-}
-
-void ABarbarianCharacter::ServerInteract_Implementation(AInteractableActor* Interactable)
-{
-	if(!Interactable)
-	{
-		return;
-	}
-
-	const float Distance = FVector::Dist(GetActorLocation(), Interactable->GetActorLocation());
-
-	if(Distance > 250.0f)
-	{
-		return;
-	}
-
-	Interactable->Interact(this);
-}
+//END INTERACTION
 
 // START DEFENSE
 void ABarbarianCharacter::OnRep_CurrentHealth()
