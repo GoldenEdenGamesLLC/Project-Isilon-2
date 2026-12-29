@@ -9,6 +9,7 @@
 
 class UAbilitySystemComponent;
 class UTagAttributeSet;
+class UStatusEffectComponent;
 struct FOnAttributeChangeData;
 
 /**
@@ -28,6 +29,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Abilities")
 	UTagAttributeSet* GetAttributeSet() const { return AttributeSet; }
 
+	UStatusEffectComponent* GetStatusEffectComponent() const { return StatusEffectComponent; }
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -42,6 +45,10 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UTagAttributeSet> AttributeSet;
+
+	// Burn / Chill / Shock / Root / Stun, applied by any hero
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Status Effects")
+	TObjectPtr<UStatusEffectComponent> StatusEffectComponent;
 
 private:
 	void OnHealthAttributeChanged(const FOnAttributeChangeData& Data);

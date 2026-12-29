@@ -65,7 +65,7 @@ void UTagAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, f
 	{
 		NewValue = FMath::Max(NewValue, 1.0f);
 	}
-	else if(Attribute == GetCritChanceAttribute())
+	else if(Attribute == GetCritChanceAttribute() || Attribute == GetMultiHitAttribute())
 		// || Attribute == GetFireResistanceAttribute()
 		// || Attribute == GetFrostResistanceAttribute()
 		// || Attribute == GetPoisonResistanceAttribute()

@@ -11,6 +11,7 @@
 class UHeroAbilitySystemComponent;
 class UTagAttributeSet;
 class UHeroData;
+class UStatusEffect;
 struct FOnAttributeChangeData;
 
 /**
@@ -39,6 +40,12 @@ public:
 	// Routes all UGameplayStatics::ApplyDamage hits into GAS as Physical damage
 	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
+	/**
+	 * Server only. Adds AmountOfStacksToAdd stacks of EffectClass (Burn, Chill, Shock, Root, Stun, or a Blueprint child)
+	 * to Target with this hero as the source. Use this from abilities and augments.
+	 */
+	bool ApplyStatusEffect(AActor* Target, TSubclassOf<UStatusEffect> EffectClass, int32 AmountOfStacksToAdd);
+
 protected:
 	// Server
 	virtual void PossessedBy(AController* NewController) override;
@@ -52,8 +59,9 @@ protected:
 	 * Server only. Deals Amount of DamageType (a Combat.DamageType.* tag) to Target through GAS,
 	 * so this hero's stats (AttackPower, SpellPower, Crit) and the target's defenses apply.
 	 * Use this instead of UGameplayStatics::ApplyDamage in hero attacks.
+	 * bIsBasicAttack = true lets MultiHit roll for a second full-damage hit.
 	 */
-	bool DealDamage(AActor* Target, float Amount, const FGameplayTag& DamageType);
+	bool DealDamage(AActor* Target, float Amount, const FGameplayTag& DamageType, bool bIsBasicAttack = false);
 
 	// Starting Health / MaxHealth used when HeroData has no InitAttributesEffect
 	virtual void GetDefaultHealth(float& OutHealth, float& OutMaxHealth) const;

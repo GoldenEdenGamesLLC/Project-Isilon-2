@@ -4,11 +4,14 @@
 #include "Heros/HeroCharacterBase.h"
 
 #include "AbilitySystem/HeroAbilitySystemComponent.h"
+#include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystem/TagAttributeSet.h"
 #include "Data/GameplayTags.h"
 #include "Data/HeroData.h"
 #include "Game/HeroPlayerState.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
+#include "StatusEffects/StatusEffect.h"
+#include "StatusEffects/StatusEffectComponent.h"
 
 AHeroCharacterBase::AHeroCharacterBase()
 {
@@ -123,13 +126,24 @@ float AHeroCharacterBase::TakeDamage(float DamageAmount, struct FDamageEvent con
 	return ActualDamage;
 }
 
+bool AHeroCharacterBase::ApplyStatusEffect(AActor* Target, TSubclassOf<UStatusEffect> EffectClass, int32 AmountOfStacksToAdd)
+{
+	if(!HasAuthority() || !EffectClass)
+	{
+		return false;
+	}
+
+	UStatusEffectComponent* StatusEffects = UStatusEffectComponent::FindOn(Target);
+	return StatusEffects && StatusEffects->ApplyStatusEffect(EffectClass, this, AmountOfStacksToAdd);
+}
+
 void AHeroCharacterBase::GetDefaultHealth(float& OutHealth, float& OutMaxHealth) const
 {
 	OutHealth = 100.0f;
 	OutMaxHealth = 100.0f;
 }
 
-bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGameplayTag& DamageType)
+bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGameplayTag& DamageType, bool bIsBasicAttack)
 {
 	if(!HasAuthority() || Amount <= 0.0f || !DamageType.IsValid())
 	{
@@ -142,11 +156,7 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 		DamageByType.Add(DamageType, Amount);
 		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone = %f"), Amount);
 	}
-	else if(DamageType == GameplayTags::Combat::DamageTypes::Lightning ||
-			DamageType == GameplayTags::Combat::DamageTypes::Fire 	   ||
-			DamageType == GameplayTags::Combat::DamageTypes::Frost 	   ||
-			DamageType == GameplayTags::Combat::DamageTypes::Celestial ||
-			DamageType == GameplayTags::Combat::DamageTypes::Poison)
+	else if(DamageType == GameplayTags::Combat::DamageTypes::Elemental)
 	{
 		DamageByType.Add(DamageType, Amount);
 		UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] DamageDone = %f"), Amount);
@@ -158,5 +168,24 @@ bool AHeroCharacterBase::DealDamage(AActor* Target, float Amount, const FGamepla
 
 	// UE_LOG(LogTemp, Warning, TEXT("[DEAL DAMAGE] %s: base %.1f + power = %.1f"), *DamageType.ToString(), Amount, DamageByType[DamageType]);
 
-	return UGameplayAbilitySystemLibrary::ApplyGASDamage(Target, this, GetController(), DamageByType);
+	if(!UGameplayAbilitySystemLibrary::ApplyGASDamage(Target, this, GetController(), DamageByType))
+	{
+		return false;
+	}
+
+	// MultiHit: basic attacks get a chance to hit again for 100% of the damage
+	// it can crit
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	const float MultiHitChance = ASC ? FMath::Clamp(ASC->GetNumericAttribute(UTagAttributeSet::GetMultiHitAttribute()), 0.0f, 1.0f) : 0.0f;
+	if(bIsBasicAttack && MultiHitChance > 0.0f && FMath::FRand() < MultiHitChance)
+	{
+		// Skip the extra hit if the first one killed the target
+		const UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
+		if(TargetASC && TargetASC->GetNumericAttribute(UTagAttributeSet::GetHealthAttribute()) > 0.0f)
+		{
+			UGameplayAbilitySystemLibrary::ApplyGASDamage(Target, this, GetController(), DamageByType);
+		}
+	}
+
+	return true;
 }

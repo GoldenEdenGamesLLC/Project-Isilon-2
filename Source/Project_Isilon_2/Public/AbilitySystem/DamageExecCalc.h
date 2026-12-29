@@ -10,14 +10,14 @@
  * Damage pipeline for an instant "GE_Damage" effect.
  *
  * The effect carries one SetByCaller magnitude per damage type, keyed by the
- * damage type tag itself (Combat.DamageType.Physical, .Lightning, .Fire, .Frost, .Celestial, .Poison).
- * A single hit can mix types, e.g. Physical 40 + Fire 15.
+ * damage type tag itself (Combat.DamageType.Physical, .Elemental, .Elemental.Fire, ...).
+ * A single hit can mix types, e.g. Physical 40 + Fire 15. All types are summed into one total.
  *
- * Per type:  Base * (1 - TargetMitigation)
- *   Physical uses Armor / (Armor + ArmorConstant)
- *   Elemental uses the matching resistance
+ * Enemy targets take the full total, no mitigation.
+ * Hero targets reduce the total by DamageNegation / (DamageNegation + DamageNegationConstant).
  * Hero AttackPower / SpellPower are already added to Base in AHeroCharacterBase::DealDamage.
- * Then a single crit roll on the total, and the result goes to IncomingDamage.
+ * Then a single crit roll on the total (hero attackers only), and the result goes to IncomingDamage.
+ * MultiHit is not handled here, AHeroCharacterBase::DealDamage applies the extra hit as a second effect.
  */
 UCLASS()
 class PROJECT_ISILON_2_API UDamageExecCalc : public UGameplayEffectExecutionCalculation
@@ -30,8 +30,8 @@ public:
 	virtual void Execute_Implementation(const FGameplayEffectCustomExecutionParameters& ExecutionParams, FGameplayEffectCustomExecutionOutput& OutExecutionOutput) const override;
 
 protected:
-	// Higher = armor is less effective. At Armor == ArmorConstant, physical damage is halved.
-	// will change in the future, need to make sure only heroes have the constant. Not enemies
+	// Higher = DamageNegation is less effective. At DamageNegation == DamageNegationConstant, damage is halved.
+	// Only applied when the target is a hero
 	UPROPERTY(EditDefaultsOnly, Category = "Damage")
 	float DamageNegationConstant = 100.0f;
 };

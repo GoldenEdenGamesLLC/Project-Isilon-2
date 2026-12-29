@@ -5,6 +5,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/TagAttributeSet.h"
+#include "StatusEffects/StatusEffectComponent.h"
 
 AEnemyCharacterBase::AEnemyCharacterBase()
 {
@@ -13,6 +14,8 @@ AEnemyCharacterBase::AEnemyCharacterBase()
 	AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
 
 	AttributeSet = CreateDefaultSubobject<UTagAttributeSet>(TEXT("AttributeSet"));
+
+	StatusEffectComponent = CreateDefaultSubobject<UStatusEffectComponent>(TEXT("StatusEffectComponent"));
 }
 
 UAbilitySystemComponent* AEnemyCharacterBase::GetAbilitySystemComponent() const

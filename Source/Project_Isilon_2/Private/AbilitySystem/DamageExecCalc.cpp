@@ -6,14 +6,15 @@
 #include "AbilitySystem/TagAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Data/GameplayTags.h"
+#include "Enemies/EnemyCharacterBase.h"
+#include "Heros/HeroCharacterBase.h"
 
 namespace
 {
 	struct FDamageStatics
 	{
-		// Source (snapshot = false, read at the moment the hit lands)
 		// AttackPower / SpellPower are added to the base amount in AHeroCharacterBase::DealDamage
-		FGameplayEffectAttributeCaptureDefinition MultiHitDef;
+		// MultiHit is rolled in AHeroCharacterBase::DealDamage, each extra hit is its own effect
 		FGameplayEffectAttributeCaptureDefinition CritChanceDef;
 		FGameplayEffectAttributeCaptureDefinition CritMultiplierDef;
 
@@ -30,7 +31,6 @@ namespace
 
 		FDamageStatics()
 		{
-			MultiHitDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetMultiHitAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
 			CritChanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetCritChanceAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
 			CritMultiplierDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetCritMultiplierAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
 
@@ -68,7 +68,6 @@ UDamageExecCalc::UDamageExecCalc()
 {
 	const FDamageStatics& Statics = DamageStatics();
 
-	RelevantAttributesToCapture.Add(Statics.MultiHitDef);
 	RelevantAttributesToCapture.Add(Statics.CritChanceDef);
 	RelevantAttributesToCapture.Add(Statics.CritMultiplierDef);
 	RelevantAttributesToCapture.Add(Statics.DamageNegationDef);
@@ -88,50 +87,40 @@ void UDamageExecCalc::Execute_Implementation(const FGameplayEffectCustomExecutio
 	EvalParams.SourceTags = Spec.CapturedSourceTags.GetAggregatedTags();
 	EvalParams.TargetTags = Spec.CapturedTargetTags.GetAggregatedTags();
 
+	// Sum every damage type on the spec (Physical, Elemental and any Elemental.* subtype)
 	float TotalDamage = 0.0f;
-
-	// Physical
-	const float PhysicalBase = Spec.GetSetByCallerMagnitude(GameplayTags::Combat::DamageTypes::Physical, false, 0.0f);
-	if(PhysicalBase > 0.0f)
+	for(const TPair<FGameplayTag, float>& Pair : Spec.SetByCallerTagMagnitudes)
 	{
-		const float DamageNegation = FMath::Max(GetCapturedValue(ExecutionParams, Statics.DamageNegationDef, EvalParams), 0.0f);
-		const float DamageNegationReduction = DamageNegation / (DamageNegation + FMath::Max(DamageNegationConstant, 1.0f));
-
-		TotalDamage += PhysicalBase * (1.0f - DamageNegationReduction);
+		if(Pair.Value > 0.0f && Pair.Key.MatchesTag(GameplayTags::Combat::DamageTypes::DamageTypeParent))
+		{
+			TotalDamage += Pair.Value;
+		}
 	}
-
-	const float ElementalBase = Spec.GetSetByCallerMagnitude(GameplayTags::Combat::DamageTypes::Elemental, false, 0.0f);
-	if(ElementalBase > 0.0f)
-	{
-		const float DamageNegation = FMath::Max(GetCapturedValue(ExecutionParams, Statics.DamageNegationDef, EvalParams), 0.0f);
-		const float DamageNegationReduction = DamageNegation / (DamageNegation + FMath::Max(DamageNegationConstant, 1.0f));
-		
-		TotalDamage += ElementalBase * (1.0f - DamageNegationReduction);
-	}
-
-
-	// Elemental
-	// for(const TPair<FGameplayTag, FGameplayEffectAttributeCaptureDefinition>& Pair : Statics.ElementalResistances)
-	// {
-		// const float ElementalBase = Spec.GetSetByCallerMagnitude(Pair.Key, false, 0.0f);
-		// const float ElementalBase = Spec.GetSetByCallerMagnitude(GameplayTags::Combat::DamageTypes::, false, 0.0f);
-		// if(ElementalBase <= 0.0f)
-		// {
-		// 	continue;
-		// }
-
-		// const float Resistance = FMath::Clamp(GetCapturedValue(ExecutionParams, Pair.Value, EvalParams), 0.0f, 1.0f);
-
-		// TotalDamage += ElementalBase * (1.0f - Resistance);
-	// }
 
 	if(TotalDamage <= 0.0f)
 	{
 		return;
 	}
 
-	// Crit
-	const float CritChance = FMath::Clamp(GetCapturedValue(ExecutionParams, Statics.CritChanceDef, EvalParams), 0.0f, 1.0f);
+	// Enemies take the full amount, only heroes reduce incoming damage
+	const UAbilitySystemComponent* TargetASC = ExecutionParams.GetTargetAbilitySystemComponent();
+	const AActor* TargetActor = TargetASC ? TargetASC->GetAvatarActor() : nullptr;
+	const bool bTargetIsEnemy = TargetActor && TargetActor->IsA<AEnemyCharacterBase>();
+
+	if(!bTargetIsEnemy)
+	{
+		const float DamageNegation = FMath::Max(GetCapturedValue(ExecutionParams, Statics.DamageNegationDef, EvalParams), 0.0f);
+		const float DamageNegationReduction = DamageNegation / (DamageNegation + FMath::Max(DamageNegationConstant, 1.0f));
+
+		TotalDamage *= (1.0f - DamageNegationReduction);
+	}
+
+	// Crit, only heroes can crit. SourceASC == TargetASC is self-applied (environmental) damage
+	const UAbilitySystemComponent* SourceASC = ExecutionParams.GetSourceAbilitySystemComponent();
+	const AActor* SourceActor = SourceASC ? SourceASC->GetAvatarActor() : nullptr;
+	const bool bSourceIsHero = SourceASC != TargetASC && SourceActor && SourceActor->IsA<AHeroCharacterBase>();
+
+	const float CritChance = bSourceIsHero ? FMath::Clamp(GetCapturedValue(ExecutionParams, Statics.CritChanceDef, EvalParams), 0.0f, 1.0f) : 0.0f;
 	if(CritChance > 0.0f && FMath::FRand() < CritChance)
 	{
 		const float CritMultiplier = FMath::Max(GetCapturedValue(ExecutionParams, Statics.CritMultiplierDef, EvalParams), 1.0f);
