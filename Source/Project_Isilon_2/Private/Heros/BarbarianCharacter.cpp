@@ -423,7 +423,7 @@ void ABarbarianCharacter::StopDash()
 	
 	Movement->Velocity = FVector::ZeroVector;
 	bDashStartedOnGround = false;
-	UE_LOG(LogTemp, Warning, TEXT("JumpTotals = %d"), JumpTotals)
+	// UE_LOG(LogTemp, Warning, TEXT("JumpTotals = %d"), JumpTotals)
 	
 	bIsDashing = false;
 	damagedActorsByDash.Reset();
@@ -461,7 +461,7 @@ void ABarbarianCharacter::HandleDashDamage()
 			AActor* HitActor = hit.GetActor();
 			if(HitActor && !damagedActorsByDash.Contains(HitActor))
 			{
-				UE_LOG(LogTemp, Warning, TEXT("[SERVER] Dash Damage: %s"), *HitActor->GetName());
+				// UE_LOG(LogTemp, Warning, TEXT("[SERVER] Dash Damage: %s"), *HitActor->GetName());
 				damagedActorsByDash.Add(HitActor);
 
 				float DamageAmount = 0.0f;
@@ -707,7 +707,7 @@ void ABarbarianCharacter::MassacrePressed()
 		return;
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[MASSACRE DEBUG] Massacre Pressed - MassacreAttackCount = %d"), MassacreAttackCount);
+	// UE_LOG(LogTemp, Warning, TEXT("[MASSACRE DEBUG] Massacre Pressed - MassacreAttackCount = %d"), MassacreAttackCount);
 
 	if(HasAuthority())
 	{
@@ -744,7 +744,7 @@ void ABarbarianCharacter::PerformMassacre()
 
 	if(MaxMassacreAttackCount > MassacreAttackCount)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[MASSACRE DEBUG] Attack #%d"), MassacreAttackCount);
+		// UE_LOG(LogTemp, Warning, TEXT("[MASSACRE DEBUG] Attack #%d"), MassacreAttackCount);
 		MassacreAttackCount++;
 		
 		const FRotator AimRotation = followCamera->GetComponentRotation();
@@ -772,7 +772,7 @@ void ABarbarianCharacter::PerformMassacre()
 				AActor* HitActor = Hit.GetActor();
 				if(HitActor)
 				{
-					UE_LOG(LogTemp, Warning, TEXT("[MASSACRE SERVER] Massacre Attack Hit: %s"), *HitActor->GetName());
+					// UE_LOG(LogTemp, Warning, TEXT("[MASSACRE SERVER] Massacre Attack Hit: %s"), *HitActor->GetName());
 					damagedActors.Add(HitActor);
 					
 					float DamageAmount = 0.0f;
@@ -966,7 +966,7 @@ void ABarbarianCharacter::ChainsOfRageAxeHitEnemy(AActor* EnemyActor)
 		AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Axe hit %s"), *EnemyActor->GetName());
+	// UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Axe hit %s"), *EnemyActor->GetName());
 
 	const float DamageAmount = ChainsOfRageAxeDamage + (AttackPower * DamageCoefficient);
 	DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
@@ -1030,8 +1030,8 @@ void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
 
 			ChainsOfRageTargets.AddUnique(EnemyActor);
 
-			UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Captured %s"), *EnemyActor->GetName());
-			UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] ChainsOfRage total targets = %d."), ChainsOfRageTargets.Num());
+			// UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Captured %s"), *EnemyActor->GetName());
+			// UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] ChainsOfRage total targets = %d."), ChainsOfRageTargets.Num());
 					
 			//adds enemies to a list and does damage once per enemy
 			if(AxeImpactedEnemies.Contains(EnemyActor))
@@ -1412,7 +1412,7 @@ void ABarbarianCharacter::EndChainsOfRage()
 	{
 		ChainsOfRageAxe->ReturnToBarbarian();
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Tether's released."))
+	// UE_LOG(LogTemp, Warning, TEXT("[CHAINS OF RAGE] Tether's released."))
 }
 
 void ABarbarianCharacter::ResetChainsOfRageCooldown()

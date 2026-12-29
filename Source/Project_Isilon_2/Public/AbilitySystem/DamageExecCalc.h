@@ -31,6 +31,7 @@ public:
 
 protected:
 	// Higher = armor is less effective. At Armor == ArmorConstant, physical damage is halved.
+	// will change in the future, need to make sure only heroes have the constant. Not enemies
 	UPROPERTY(EditDefaultsOnly, Category = "Damage")
-	float ArmorConstant = 100.0f;
+	float DamageNegationConstant = 100.0f;
 };

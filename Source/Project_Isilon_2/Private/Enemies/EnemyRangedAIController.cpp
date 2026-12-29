@@ -81,7 +81,6 @@ void AEnemyRangedAIController::UpdateChase()
         NextTargetSearchTime = CurrentTime + TargetSearchInterval;
 
         ClosestPlayer = FindClosestPlayer();
-
         if(!IsValid(ClosestPlayer))
         {
             StopChasing();            
@@ -113,7 +112,6 @@ void AEnemyRangedAIController::UpdateChase()
     }
 
     bIsChasing = true;
-
     //checks attack range to focus on player then check exit distance so attack channels until
     //player is out of range
     const bool bWasInCastingRange = bIsInCastingRange;
@@ -254,7 +252,7 @@ APawn* AEnemyRangedAIController::FindClosestPlayer() const
             //UE_LOG(LogTemp, Warning, TEXT("[RANGED FIND PLAYER] PlayerPawn: %s"), *GetNameSafe(PlayerPawn));
             continue;
         }
-        
+
         const float DistanceSquared = FVector::DistSquared(EnemyLocation, PlayerPawn->GetActorLocation());
         const float Distance = FMath::Sqrt(DistanceSquared);
 
