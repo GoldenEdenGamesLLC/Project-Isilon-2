@@ -38,6 +38,6 @@ void UBleedStatusEffect::TickBleed()
 
 	const float DamageAmount = (DamagePerStack * Stacks) + GetInstigatorAttackPowerBonus(AttackPowerScaling);
 
-    UE_LOG(LogTemp, Error, TEXT("[BLEED] Dealing %f damage."), DamageAmount);
+    UE_LOG(LogTemp, Error, TEXT("[BLEED] %s (%s) stacks = %d, ticks left = %d, dealing %f damage."), *GetNameSafe(GetTarget()), *GetName(), Stacks, TicksRemaining, DamageAmount);
     DealStatusDamage(DamageAmount, DamageType);
 }

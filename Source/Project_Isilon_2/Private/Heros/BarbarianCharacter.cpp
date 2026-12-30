@@ -784,7 +784,8 @@ void ABarbarianCharacter::PerformMassacre()
 			{
 				//deal damage
 				AActor* HitActor = Hit.GetActor();
-				if(HitActor)
+				//an enemy can be hit by several of its components, damage it once per attack
+				if(HitActor && !damagedActors.Contains(HitActor))
 				{
 					// UE_LOG(LogTemp, Warning, TEXT("[MASSACRE SERVER] Massacre Attack Hit: %s"), *HitActor->GetName());
 					damagedActors.Add(HitActor);
