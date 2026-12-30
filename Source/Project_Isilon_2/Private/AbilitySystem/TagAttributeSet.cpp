@@ -9,8 +9,8 @@
 UTagAttributeSet::UTagAttributeSet()
 {
 	// Safe defaults; real values come from each hero's init attributes effect
-	InitHealth(100.0f);
-	InitMaxHealth(100.0f);
+	InitHealth(0.0f);
+	InitMaxHealth(0.0f);
 	InitBonusAttackSpeed(0.0f);
 	InitAttackPower(0.0f);
 	InitSpellPower(0.0f);
@@ -19,11 +19,6 @@ UTagAttributeSet::UTagAttributeSet()
 	InitMultiHit(0.0f);
 	InitDamageNegation(0.0f);
 	InitShield(0.0f);
-	// InitLightningResistance(0.0f);
-	// InitFireResistance(0.0f);
-	// InitFrostResistance(0.0f);
-	// InitCelestialResistance(0.0f);
-	// InitPoisonResistance(0.0f);
 	InitMovementSpeed(400.0f);
 	InitSprintSpeed(750.0f);
 	InitIncomingDamage(0.0f);
@@ -43,11 +38,6 @@ void UTagAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, MultiHit, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, DamageNegation, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, Shield, COND_None, REPNOTIFY_Always);
-	// DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, LightningResistance, COND_None, REPNOTIFY_Always);
-	// DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, FireResistance, COND_None, REPNOTIFY_Always);
-	// DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, FrostResistance, COND_None, REPNOTIFY_Always);
-	// DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, CelestialResistance, COND_None, REPNOTIFY_Always);
-	// DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, PoisonResistance, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, MovementSpeed, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTagAttributeSet, SprintSpeed, COND_None, REPNOTIFY_Always);
 }
@@ -65,12 +55,8 @@ void UTagAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, f
 	{
 		NewValue = FMath::Max(NewValue, 1.0f);
 	}
-	else if(Attribute == GetCritChanceAttribute() || Attribute == GetMultiHitAttribute())
-		// || Attribute == GetFireResistanceAttribute()
-		// || Attribute == GetFrostResistanceAttribute()
-		// || Attribute == GetPoisonResistanceAttribute()
-		// || Attribute == GetLightningResistanceAttribute()
-		// || Attribute == GetCelestialResistanceAttribute())
+	else if(Attribute == GetCritChanceAttribute() || 
+			Attribute == GetMultiHitAttribute())
 	{
 		NewValue = FMath::Clamp(NewValue, 0.0f, 1.0f);
 	}
@@ -152,31 +138,6 @@ void UTagAttributeSet::OnRep_Shield(const FGameplayAttributeData& OldValue)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, Shield, OldValue);
 }
-
-// void UTagAttributeSet::OnRep_LightningResistance(const FGameplayAttributeData& OldValue)
-// {
-// 	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, LightningResistance, OldValue);
-// }
-
-// void UTagAttributeSet::OnRep_FireResistance(const FGameplayAttributeData& OldValue)
-// {
-// 	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, FireResistance, OldValue);
-// }
-
-// void UTagAttributeSet::OnRep_FrostResistance(const FGameplayAttributeData& OldValue)
-// {
-// 	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, FrostResistance, OldValue);
-// }
-
-// void UTagAttributeSet::OnRep_CelestialResistance(const FGameplayAttributeData& OldValue)
-// {
-// 	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, CelestialResistance, OldValue);
-// }
-
-// void UTagAttributeSet::OnRep_PoisonResistance(const FGameplayAttributeData& OldValue)
-// {
-// 	GAMEPLAYATTRIBUTE_REPNOTIFY(UTagAttributeSet, PoisonResistance, OldValue);
-// }
 
 void UTagAttributeSet::OnRep_MovementSpeed(const FGameplayAttributeData& OldValue)
 {

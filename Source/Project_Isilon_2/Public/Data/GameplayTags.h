@@ -12,6 +12,12 @@ namespace GameplayTags::Combat
     {
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(DamageTypeParent);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Physical);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Bleed);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Poison);
+
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hybrid);
+        UE_DECLARE_GAMEPLAY_TAG_EXTERN(Nature);
+        
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Elemental);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Lightning);
         UE_DECLARE_GAMEPLAY_TAG_EXTERN(Fire);

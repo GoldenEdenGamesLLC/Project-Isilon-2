@@ -62,7 +62,7 @@ void UStatusEffect::RemoveSelf()
 	}
 }
 
-float UStatusEffect::GetInstigatorPowerBonus(float SpellPowerScaling, float AttackPowerScaling) const
+float UStatusEffect::GetInstigatorSpellPowerBonus(float SpellPowerScaling) const
 {
 	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(InstigatorActor.Get());
 	if(!ASC)
@@ -71,9 +71,23 @@ float UStatusEffect::GetInstigatorPowerBonus(float SpellPowerScaling, float Atta
 	}
 
 	const float SpellPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()), 0.0f);
+
+	return (SpellPower * SpellPowerScaling);
+}
+
+float UStatusEffect::GetInstigatorAttackPowerBonus(float AttackPowerScaling) const
+{
+	const UAbilitySystemComponent* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(InstigatorActor.Get());
+	if(!ASC)
+	{
+		return 0.0f;
+	}
+
 	const float AttackPower = FMath::Max(ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()), 0.0f);
 
-	return (SpellPower * SpellPowerScaling) + (AttackPower * AttackPowerScaling);
+	UE_LOG(LogTemp, Error, TEXT("[ATTACK POWER PULL] Attack Power = %f, Attack Power Scaling = %f"), AttackPower, AttackPower * AttackPowerScaling);
+	UE_LOG(LogTemp, Error, TEXT("[ATTACK POWER PULL] CurrentPlayer = %s"), *GetNameSafe(ASC->GetOwner()));
+	return (AttackPower * AttackPowerScaling);
 }
 
 void UStatusEffect::DealStatusDamage(float Amount, const FGameplayTag& DamageType) const

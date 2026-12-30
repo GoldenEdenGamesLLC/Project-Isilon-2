@@ -141,6 +141,12 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastDashHandlerFX(FVector Start, FVector End, bool bHit);
 
+	// Physical -> status effect added per hit Bleed DOT.
+	UPROPERTY(EditDefaultsOnly, Category = "Physical|Status Effects", meta = (Categories = "Combat.DamageType"))
+	TMap<FGameplayTag, TSubclassOf<UStatusEffect>> PhysicalStatusEffects;
+
+	void ApplyPhysicalStacks(AActor* EnemyActor, const FGameplayTag& DamageType, int32 AmountOfStacksToAdd);
+
 	// ===========================================
 	// Basic Attack
 	// ===========================================

@@ -32,12 +32,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Shock")
 	float OverloadDamage = 50.0f;
 
-	// 1.5 = the Wizard's old SpellPower * 1.5 DamageCoefficient
 	UPROPERTY(EditDefaultsOnly, Category = "Shock|Scaling")
 	float SpellPowerScaling = 1.5f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Shock|Scaling")
-	float AttackPowerScaling = 0.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Shock", meta = (Categories = "Combat.DamageType"))
 	FGameplayTag DamageType;

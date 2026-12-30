@@ -4,7 +4,7 @@ TODO//TOImplement:
 3. Stats and roll for stats/creating items
 4. Camera Class
 5. For poison do a AP/SP scaling based on what set it off.
-6. Possibly add bleed status
+6. bleed status doesnt work, find out why. The physical damage for the barbarian doesnt work
 
 Niceties
 1. Screen Stop when you die

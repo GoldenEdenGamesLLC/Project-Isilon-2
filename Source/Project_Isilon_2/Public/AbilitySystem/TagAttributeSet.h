@@ -52,12 +52,12 @@ public:
 	FGameplayAttributeData BonusAttackSpeed;
 	ATTRIBUTE_ACCESSORS(UTagAttributeSet, BonusAttackSpeed)
 
-	// Scales Physical damage
+	// Scales Bleed / Poison / Nature (50%)
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_AttackPower, Category = "Offense")
 	FGameplayAttributeData AttackPower;
 	ATTRIBUTE_ACCESSORS(UTagAttributeSet, AttackPower)
 
-	// Scales Fire / Frost / Poison damage
+	// Scales Fire / Frost / Lightning / Nature (50%)
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_SpellPower, Category = "Offense")
 	FGameplayAttributeData SpellPower;
 	ATTRIBUTE_ACCESSORS(UTagAttributeSet, SpellPower)
@@ -90,27 +90,6 @@ public:
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Shield, Category = "Defense")
 	FGameplayAttributeData Shield;
 	ATTRIBUTE_ACCESSORS(UTagAttributeSet, Shield)
-
-	// Resistances are 0..1 (0.25 = 25% less damage of that type)
-	// UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_LightningResistance, Category = "Defense")
-	// FGameplayAttributeData LightningResistance;
-	// ATTRIBUTE_ACCESSORS(UTagAttributeSet, LightningResistance)
-	
-	// UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_FireResistance, Category = "Defense")
-	// FGameplayAttributeData FireResistance;
-	// ATTRIBUTE_ACCESSORS(UTagAttributeSet, FireResistance)
-
-	// UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_FrostResistance, Category = "Defense")
-	// FGameplayAttributeData FrostResistance;
-	// ATTRIBUTE_ACCESSORS(UTagAttributeSet, FrostResistance)
-
-	// UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_CelestialResistance, Category = "Defense")
-	// FGameplayAttributeData CelestialResistance;
-	// ATTRIBUTE_ACCESSORS(UTagAttributeSet, CelestialResistance)
-
-	// UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_PoisonResistance, Category = "Defense")
-	// FGameplayAttributeData PoisonResistance;
-	// ATTRIBUTE_ACCESSORS(UTagAttributeSet, PoisonResistance)
 
 	// ===========================================
 	// Speed
@@ -163,21 +142,6 @@ protected:
 	UFUNCTION()
 	void OnRep_Shield(const FGameplayAttributeData& OldValue);
 
-	// UFUNCTION()
-	// void OnRep_LightningResistance(const FGameplayAttributeData& OldValue);
-
-	// UFUNCTION()
-	// void OnRep_FireResistance(const FGameplayAttributeData& OldValue);
-
-	// UFUNCTION()
-	// void OnRep_FrostResistance(const FGameplayAttributeData& OldValue);
-
-	// UFUNCTION()
-	// void OnRep_CelestialResistance(const FGameplayAttributeData& OldValue);
-
-	// UFUNCTION()
-	// void OnRep_PoisonResistance(const FGameplayAttributeData& OldValue);
-	
 	UFUNCTION()
 	void OnRep_MovementSpeed(const FGameplayAttributeData& OldValue);
 	

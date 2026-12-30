@@ -48,6 +48,13 @@ void AHeroCharacterBase::PossessedBy(AController* NewController)
 		ASC->SetNumericAttributeBase(UTagAttributeSet::GetMaxHealthAttribute(), StartMaxHealth);
 		ASC->SetNumericAttributeBase(UTagAttributeSet::GetHealthAttribute(), FMath::Min(StartHealth, StartMaxHealth));
 	}
+
+	UE_LOG(LogTemp, Warning, TEXT("[GAS INIT] %s HeroData=%s AttackPower=%.1f SpellPower=%.1f Health=%.1f ASC=%s"),
+	*GetName(), *GetNameSafe(HeroData),
+	ASC->GetNumericAttribute(UTagAttributeSet::GetAttackPowerAttribute()),
+	ASC->GetNumericAttribute(UTagAttributeSet::GetSpellPowerAttribute()),
+	ASC->GetNumericAttribute(UTagAttributeSet::GetHealthAttribute()),
+	*GetNameSafe(ASC->GetOwner()));
 }
 
 void AHeroCharacterBase::UnPossessed()

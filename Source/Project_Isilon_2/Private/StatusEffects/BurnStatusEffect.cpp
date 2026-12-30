@@ -36,6 +36,6 @@ void UBurnStatusEffect::TickBurn()
 
 	TicksRemaining--;
 
-	const float DamageAmount = (DamagePerStack * Stacks) + GetInstigatorPowerBonus(SpellPowerScaling, AttackPowerScaling);
+	const float DamageAmount = (DamagePerStack * Stacks) + GetInstigatorSpellPowerBonus(SpellPowerScaling);
 	DealStatusDamage(DamageAmount, DamageType);
 }

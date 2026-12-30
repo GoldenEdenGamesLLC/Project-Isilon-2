@@ -37,9 +37,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Burn|Scaling")
 	float SpellPowerScaling = 0.3f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Burn|Scaling")
-	float AttackPowerScaling = 0.0f;
-
 	UPROPERTY(EditDefaultsOnly, Category = "Burn", meta = (Categories = "Combat.DamageType"))
 	FGameplayTag DamageType;
 

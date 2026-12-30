@@ -20,14 +20,6 @@ namespace
 
 		// Target
 		FGameplayEffectAttributeCaptureDefinition DamageNegationDef;
-		// FGameplayEffectAttributeCaptureDefinition LightningResistanceDef;
-		// FGameplayEffectAttributeCaptureDefinition FireResistanceDef;
-		// FGameplayEffectAttributeCaptureDefinition FrostResistanceDef;
-		// FGameplayEffectAttributeCaptureDefinition CelestialResistanceDef;
-		// FGameplayEffectAttributeCaptureDefinition PoisonResistanceDef;
-
-		// Elemental damage type tag -> target resistance it is reduced by
-		// TMap<FGameplayTag, FGameplayEffectAttributeCaptureDefinition> ElementalResistances;
 
 		FDamageStatics()
 		{
@@ -35,18 +27,8 @@ namespace
 			CritMultiplierDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetCritMultiplierAttribute(), EGameplayEffectAttributeCaptureSource::Source, false);
 
 			DamageNegationDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetDamageNegationAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
-			// LightningResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetLightningResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
-			// FireResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetFireResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
-			// FrostResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetFrostResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
-			// CelestialResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetCelestialResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
-			// PoisonResistanceDef = FGameplayEffectAttributeCaptureDefinition(UTagAttributeSet::GetPoisonResistanceAttribute(), EGameplayEffectAttributeCaptureSource::Target, false);
 
 			using namespace GameplayTags::Combat::DamageTypes;
-			// ElementalResistances.Add(Lightning, LightningResistanceDef);
-			// ElementalResistances.Add(Fire, FireResistanceDef);
-			// ElementalResistances.Add(Frost, FrostResistanceDef);
-			// ElementalResistances.Add(Celestial, CelestialResistanceDef);
-			// ElementalResistances.Add(Poison, PoisonResistanceDef);
 		}
 	};
 
@@ -71,11 +53,6 @@ UDamageExecCalc::UDamageExecCalc()
 	RelevantAttributesToCapture.Add(Statics.CritChanceDef);
 	RelevantAttributesToCapture.Add(Statics.CritMultiplierDef);
 	RelevantAttributesToCapture.Add(Statics.DamageNegationDef);
-	// RelevantAttributesToCapture.Add(Statics.LightningResistanceDef);
-	// RelevantAttributesToCapture.Add(Statics.FireResistanceDef);
-	// RelevantAttributesToCapture.Add(Statics.FrostResistanceDef);
-	// RelevantAttributesToCapture.Add(Statics.CelestialResistanceDef);
-	// RelevantAttributesToCapture.Add(Statics.PoisonResistanceDef);
 }
 
 void UDamageExecCalc::Execute_Implementation(const FGameplayEffectCustomExecutionParameters &ExecutionParams, FGameplayEffectCustomExecutionOutput &OutExecutionOutput) const

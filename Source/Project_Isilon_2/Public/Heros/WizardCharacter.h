@@ -309,6 +309,7 @@ private:
 	// Tune the effects on their own classes / Blueprint children, see Source/.../StatusEffects
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Status Effects", meta = (Categories = "Combat.DamageType"))
 	TMap<FGameplayTag, TSubclassOf<UStatusEffect>> ElementStatusEffects;
+	void ApplyElementalStacks(AActor* EnemyActor, const FGameplayTag& DamageType, int32 AmountOfStacksToAdd);
 
 	// Celestial
 	UPROPERTY(EditDefaultsOnly, Category = "Cone Explosion|Celestial", meta = (ClampMin = "0.0", ClampMax = "1.0"))
@@ -318,7 +319,6 @@ private:
 	void GetEnemiesInRadius(const FVector& Origin, float Radius, TSet<AActor*>& OutEnemies) const;
 	static FColor GetElementColor(const FGameplayTag& DamageType);
 	void ApplyConeExplosionEffect(AActor* EnemyActor, const FGameplayTag& DamageType);
-	void ApplyElementalStacks(AActor* EnemyActor, const FGameplayTag& DamageType, int32 AmountOfStacksToAdd);
 
 	void ConeExplosionCelestialDamage(AActor* EnemyActor);
 

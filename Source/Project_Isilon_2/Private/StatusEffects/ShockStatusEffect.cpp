@@ -41,7 +41,7 @@ void UShockStatusEffect::AddStack(int32 AmountOfStacksToAdd)
 	{
 		Stacks = 1;
 		//read before RemoveSelf, this effect is done after that
-		const float DamageAmount = OverloadDamage + GetInstigatorPowerBonus(SpellPowerScaling, AttackPowerScaling);
+		const float DamageAmount = OverloadDamage + GetInstigatorSpellPowerBonus(SpellPowerScaling);
 		const FGameplayTag OverloadDamageType = DamageType;
 		const TSubclassOf<UStunStatusEffect> StunClass = StunEffectClass;
 

@@ -52,7 +52,8 @@ protected:
 	void RemoveSelf();
 
 	// Flat bonus from whoever applied the effect: SpellPower * SpellPowerScaling + AttackPower * AttackPowerScaling
-	float GetInstigatorPowerBonus(float SpellPowerScaling, float AttackPowerScaling) const;
+	float GetInstigatorSpellPowerBonus(float SpellPowerScaling) const;
+	float GetInstigatorAttackPowerBonus(float AttackPowerScaling) const;
 
 	// Damage through GAS with the applier as the source, so hero crits apply
 	void DealStatusDamage(float Amount, const FGameplayTag& DamageType) const;

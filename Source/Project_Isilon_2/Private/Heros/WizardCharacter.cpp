@@ -1141,7 +1141,7 @@ void AWizardCharacter::ConeExplosionCelestialDamage(AActor* EnemyActor)
 	}
 
 	DamageAmount = ConeExplosionDamage + (SpellPower * DamageCoefficient);
-	DealDamage(EnemyActor, DamageAmount,GameplayTags::Combat::DamageTypes::Celestial);
+	DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Celestial);
 }
 
 void AWizardCharacter::MulticastConeExplosionFX_Implementation(FVector Origin, FVector ConeDirection, FColor ElementColor)

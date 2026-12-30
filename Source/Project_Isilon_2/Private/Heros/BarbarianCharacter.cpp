@@ -12,6 +12,10 @@
 #include "Libraries/GameplayAbilitySystemLibrary.h"
 #include "Interfaces/EnemyInterface.h"
 #include "Enemies/EnemyAIController.h"
+#include "StatusEffects/BleedStatusEffect.h"
+#include "StatusEffects/BurnStatusEffect.h"
+#include "StatusEffects/ChillStatusEffect.h"
+#include "StatusEffects/ShockStatusEffect.h"
 #include "AbilitySystem/TagAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
@@ -34,6 +38,7 @@
 #include "Blueprint/UserWidget.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
 #include "Sound/SoundBase.h"
 #include "DrawDebugHelpers.h"
 #include "Math/ColorList.h"
@@ -46,6 +51,9 @@ ABarbarianCharacter::ABarbarianCharacter()
 {
 	bReplicates = true;
 	SetReplicateMovement(true);
+
+	//Physical Status Effects
+	PhysicalStatusEffects.Add(GameplayTags::Combat::DamageTypes::Bleed, UBleedStatusEffect::StaticClass());
 
 	//spring arm
 	cameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -625,6 +633,12 @@ void ABarbarianCharacter::ApplyBasicAttackHit()
 		damagedActors.Add(HitActor);
 
 		DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical, true);
+		
+		//Phystical stacks, once per enemy per attack (damage might have killed it)
+		if(HitActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(HitActor))
+		{
+			ApplyPhysicalStacks(IEnemyInterface::Execute_GetEnemyActor(HitActor), GameplayTags::Combat::DamageTypes::Bleed, 1);
+		}
 	}
 
 	MulticastBasicAttackFX(AttackStart, End, bHit);
@@ -684,7 +698,7 @@ float ABarbarianCharacter::TakeDamage(float DamageAmount, struct FDamageEvent co
 void ABarbarianCharacter::HandleHealthChanged(float OldHealth, float NewHealth)
 {
 	CurrentHealth = NewHealth;
-	// UE_LOG(LogTemp, Warning, TEXT("[SERVER] %s took %.1f damage. Health: %.1f"), *GetName(), OldHealth - NewHealth, CurrentHealth);
+	UE_LOG(LogTemp, Warning, TEXT("[SERVER] %s took %.1f damage. Health: %.1f"), *GetName(), OldHealth - NewHealth, CurrentHealth);
 
 	if(OldHealth > 0.0f && NewHealth <= 0.0f)
 	{
@@ -786,6 +800,12 @@ void ABarbarianCharacter::PerformMassacre()
 
 					DamageAmount = MassacreAttackDamage + (AttackPower * DamageCoefficient);
 					DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
+				
+					//Phystical stacks, once per enemy per bolt (damage might have killed it)
+					if(HitActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(HitActor))
+					{
+						ApplyPhysicalStacks(IEnemyInterface::Execute_GetEnemyActor(HitActor), GameplayTags::Combat::DamageTypes::Bleed, 1);
+					}
 				}
 			}
 		}
@@ -970,6 +990,11 @@ void ABarbarianCharacter::ChainsOfRageAxeHitEnemy(AActor* EnemyActor)
 
 	const float DamageAmount = ChainsOfRageAxeDamage + (AttackPower * DamageCoefficient);
 	DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
+	
+	if(EnemyActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(EnemyActor))
+	{
+		ApplyPhysicalStacks(IEnemyInterface::Execute_GetEnemyActor(EnemyActor), GameplayTags::Combat::DamageTypes::Bleed, 1);
+	}
 }
 
 void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
@@ -1051,6 +1076,11 @@ void ABarbarianCharacter::PostImpactChainsOfRage(const FVector& ImpactPoint)
 
 			DamageAmount = ChainsOfRageAxeLandingDamage + (AttackPower * DamageCoefficient);
 			DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
+
+			if(HitActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(HitActor))
+			{
+				ApplyPhysicalStacks(IEnemyInterface::Execute_GetEnemyActor(HitActor), GameplayTags::Combat::DamageTypes::Bleed, 1);
+			}
 		}
 	}
 
@@ -1270,6 +1300,12 @@ void ABarbarianCharacter::ChainsOfRageSlam()
 		DamageAmount = ChainsOfRageReactivationBaseDamage + (AttackPower * DamageCoefficient);
 		DealDamage(EnemyActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
 
+		//Physical stacks, once per enemy per bolt (damage might have killed it)
+		if(HitActor->Implements<UEnemyInterface>() && IEnemyInterface::Execute_IsEnemyActive(HitActor))
+		{
+			ApplyPhysicalStacks(IEnemyInterface::Execute_GetEnemyActor(HitActor), GameplayTags::Combat::DamageTypes::Bleed, 1);
+		}
+
 		//launch
 		if(ACharacter* EnemyCharacter = Cast<ACharacter>(EnemyActor))
 		{
@@ -1420,3 +1456,12 @@ void ABarbarianCharacter::ResetChainsOfRageCooldown()
 	bCanUltimate = true;
 }
 // END ULTIMATE - CHAINS OF RAGE
+
+// shared by basic attack, Massacre, and Chains of Rage
+void ABarbarianCharacter::ApplyPhysicalStacks(AActor* EnemyActor, const FGameplayTag& DamageType, int32 AmountOfStacksToAdd)
+{
+	if(const TSubclassOf<UStatusEffect>* EffectClass = PhysicalStatusEffects.Find(DamageType))
+	{
+		ApplyStatusEffect(EnemyActor, *EffectClass, AmountOfStacksToAdd);
+	}
+}
