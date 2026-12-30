@@ -5,6 +5,7 @@
 #include "Enemies/EnemyRangedAIController.h"
 #include "Enemies/EnemyRangedProjectile.h"
 #include "Enemies/EnemyHealthBarWidget.h"
+#include "StatusEffects/StatusEffectComponent.h"
 
 #include "Data/EnemySpawner.h"
 #include "Data/EnemyAIStats.h"
@@ -306,6 +307,8 @@ void AEnemyRangedCharacter::DeactivateForPool()
 	}
 	
 	bPoolActive = false;
+
+	StatusEffectComponent->ClearAllStatusEffects();
 
 	ResetBasicCast();
 

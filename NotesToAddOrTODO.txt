@@ -3,13 +3,8 @@ TODO//TOImplement:
 2. Modular composition for enemies to swap in and out certain abilities and styles of pathing
 3. Stats and roll for stats/creating items
 4. Camera Class
-5. 
-
-Added
-1. MultiHit
-2. Shield
-3. MovementSpeed
-4. SprintSpeed
+5. For poison do a AP/SP scaling based on what set it off.
+6. Possibly add bleed status
 
 Niceties
 1. Screen Stop when you die

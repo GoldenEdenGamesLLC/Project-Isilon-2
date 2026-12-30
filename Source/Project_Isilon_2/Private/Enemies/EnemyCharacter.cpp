@@ -7,6 +7,7 @@
 #include "Data/EnemyAIStats.h"
 #include "Enemies/EnemyAIController.h"
 #include "Enemies/EnemyHealthBarWidget.h"
+#include "StatusEffects/StatusEffectComponent.h"
 #include "Libraries/GameplayAbilitySystemLibrary.h"
 #include "Data/GameplayTags.h"
 
@@ -257,6 +258,9 @@ void AEnemyCharacter::DeactivateForPool()
 	}
 	
 	bPoolActive = false;
+
+	//before DisableMovement, clearing a stun/root restores movement
+	StatusEffectComponent->ClearAllStatusEffects();
 
 	GetWorldTimerManager().ClearTimer(AttackCooldownTimerHandle);
 	bCanAttack = true;

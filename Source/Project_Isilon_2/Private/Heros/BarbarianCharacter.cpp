@@ -623,8 +623,8 @@ void ABarbarianCharacter::ApplyBasicAttackHit()
 			continue;
 		}
 		damagedActors.Add(HitActor);
-		
-		DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical);
+
+		DealDamage(HitActor, DamageAmount, GameplayTags::Combat::DamageTypes::Physical, true);
 	}
 
 	MulticastBasicAttackFX(AttackStart, End, bHit);
