@@ -24,7 +24,7 @@ public:
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Shock", meta = (ClampMin = "1"))
-	int32 MaxStacks = 10;
+	int32 MaxStacks = 20;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Shock")
 	float StackDuration = 10.0f;

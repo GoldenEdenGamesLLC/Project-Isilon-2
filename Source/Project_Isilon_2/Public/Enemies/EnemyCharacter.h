@@ -39,7 +39,8 @@ protected:
 	float MaxHealthBarDistance = 2000.0f;
 	
 	UPROPERTY(EditDefaultsOnly, Category="Stats")
-	float MeleeEnemyBaseHealth = 85.0f;
+	// float MeleeEnemyBaseHealth = 85.0f;
+	float MeleeEnemyBaseHealth = 1000.0f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_MeleeEnemyCurrentHealth, VisibleAnywhere, BlueprintReadOnly, Category="Stats")
 	float MeleeEnemyCurrentHealth = 85.0f;

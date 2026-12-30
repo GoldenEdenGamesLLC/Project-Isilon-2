@@ -8,7 +8,7 @@
 
 UTagAttributeSet::UTagAttributeSet()
 {
-	// Safe defaults; real values come from each hero's init attributes effect
+	// These are additive Defaults, be careful to not add to the GE_Inits_(Heroes...)
 	InitHealth(0.0f);
 	InitMaxHealth(0.0f);
 	InitBonusAttackSpeed(0.0f);
